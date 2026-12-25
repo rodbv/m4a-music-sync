@@ -25,12 +25,11 @@ The tests do not use the network, a sound card or a player.
 | `sync.py`, `player.py`, `session.py` | skip owned songs, copy the new ones to the player |
 | `drives.py` | USB drives, with all the code for Windows and Linux |
 | `states.py` | the stages of a run and the states of a song |
-| `cli.py`, `screen.py` | the terminal version |
 | `window/view_model.py` | what the window shows |
 | `window/controller.py`, `window/workers.py`, `window/sound.py` | the work, in other threads |
 | `window/skins/` | the looks of the window |
 
-Modules outside `window/` never import from it, because the terminal version uses them too.
+Modules outside `window/` never import from it, so they can be tested without a window.
 
 - **New look:** write a subclass of `Skin` and register it in `window/skins/__init__.py`. A skin
   only draws the view model. The tests then run on it too.

@@ -68,17 +68,7 @@ player yet.
 `Baixar playlist` downloads at once the new songs of the playlist chosen in `Opções`. The playlist must be
 public or unlisted. While the app works, this button is `Parar`. `Ctrl+T` or the `Skins` button changes the look at any time.
 
-## Use the terminal
-
-```
-uv run m4a-music-sync                    # asks for a link, or Enter for the saved playlist
-uv run m4a-music-sync "LINK"             # a video or a playlist
-uv run m4a-music-sync --choose-folders   # choose both folders again
-```
-
 ## Settings
-
-Only one of the two, the window or the terminal, can be open at a time.
 
 The app keeps `settings.json` in `~/.config/m4a-music-sync` on Linux and in
 `%APPDATA%\m4a-music-sync` on Windows.
@@ -105,7 +95,6 @@ The app keeps `settings.json` in `~/.config/m4a-music-sync` on Linux and in
   title such as `Metallica: Master of Puppets (Manchester, England - June 18, 2019)` is cut at the
   hyphen.
 - Build a version each month with the newest yt-dlp.
-- Search by song name in the terminal, and accept Spotify links as the source of names.
 - Recognize a repeated song when one source writes the artist in Japanese and the other in Latin
   letters. Today it is downloaded again.
 - Find a better version of a song: first the right version, then an official channel, then the

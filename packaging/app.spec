@@ -25,7 +25,6 @@ analysis = Analysis(
         (str(HERE / "licenses"), "licenses"),
     ],
     hiddenimports=["yt_dlp_ejs"],
-    # The window does not use the folder dialog of the terminal version.
     excludes=["tkinter", "deno", "imageio_ffmpeg"],
 )
 exe = EXE(

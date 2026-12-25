@@ -1,4 +1,4 @@
-"""One user's songs, lists and player: what the terminal and the window share."""
+"""One user's songs, lists and player: all the work that the window asks for."""
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
