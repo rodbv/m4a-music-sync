@@ -22,6 +22,14 @@ class State(StrEnum):
     ON_PLAYER = "on_player"
 
 
+class Order(StrEnum):
+    """The order of the search results."""
+
+    RELEVANCE = "relevance"
+    SHORTEST = "shortest"
+    LONGEST = "longest"
+
+
 class SoundState(StrEnum):
     STOPPED = "stopped"
     LOADING = "loading"

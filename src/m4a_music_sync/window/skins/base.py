@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QScrollArea, QWidg
 from m4a_music_sync.links import clean_link
 from m4a_music_sync.states import State
 from m4a_music_sync.window.skins.wheel import control_at
+from m4a_music_sync.window.view_model import ORDERS
 
 Black = QFont.Weight.Black
 Bold = QFont.Weight.Bold
@@ -144,10 +145,21 @@ class Skin(QWidget):
         self.skins = QPushButton(self.case("Skins"), self)
         self.options = QPushButton(self.case("Opções"), self)
         self.message = QLabel(self)
+        self.order = QPushButton(self)
+        self.order.setObjectName("order")
+        self.order.setToolTip("Muda a ordem dos resultados da busca")
+        self.order.clicked.connect(self.use_next_order)
         self.eject_button = QPushButton(self.case("Ejetar"), self)
         self.eject_button.setObjectName("eject")
         self.eject_button.clicked.connect(self.eject)
-        for button in (self.go, self.playlist, self.skins, self.options, self.eject_button):
+        for button in (
+            self.go,
+            self.playlist,
+            self.skins,
+            self.options,
+            self.order,
+            self.eject_button,
+        ):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.link.returnPressed.connect(self.start_link)
         self.go.clicked.connect(self.start_link)
@@ -187,12 +199,19 @@ class Skin(QWidget):
         else:
             self.start_playlist.emit()
 
+    def use_next_order(self):
+        self.view.use_next_order()
+        self.refresh()
+
     def refresh(self):
         """Show the current state of the view model."""
         action = "Baixar" if clean_link(self.link.text()) else "Buscar"
         self.go.setText(self.case(action))
         self.message.setText(self.view.notice)
         self.go.setEnabled(not self.view.searching)
+        results = self.view.results
+        self.order.setText(self.case(ORDERS[self.view.order]))
+        self.order.setVisible(len(results) > 1)
         self.eject_button.setVisible(self.view.can_eject)
         self.playlist.setText(self.case("Parar" if self.view.running else "Baixar playlist"))
         self.playlist.setEnabled(not self.view.copying and not self.view.ejecting)
@@ -202,7 +221,6 @@ class Skin(QWidget):
         if current is not self.followed:
             self.followed = current
             # During a search, the list must not move away from the results.
-            results = any(track.state == State.FOUND for track in self.view.tracks)
             if current in self.view.tracks and not results:
                 area = self.songs.area(self.view.tracks.index(current)).center()
                 self.scroll.ensureVisible(int(area.x()), int(area.y()), 0, 120)

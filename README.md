@@ -13,6 +13,7 @@ The texts of the app are in Brazilian Portuguese.
 ## Features
 
 - Search by name, spelling mistakes included, or paste a link to a video or playlist.
+- Results without Shorts and without clips of less than one minute, by relevance or by duration.
 - Listen to a song before the download.
 - Names, album, track number and square cover from Deezer, when it has the same song.
 - No repeated songs: the app compares the songs on the PC, on the player and in the history.

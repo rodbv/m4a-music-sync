@@ -138,6 +138,37 @@ def test_video_link_during_a_download_waits_in_the_queue(busy):
     assert busy.controller.queue == ["def", "uz9NT98_ulk"]
 
 
+def test_order_changes_the_results_and_leaves_the_queue_last(busy):
+    results = [
+        (video_id, video_id, Song("Rush", video_id, "", duration=seconds))
+        for video_id, seconds in (("medium", 200), ("long", 300), ("short", 100))
+    ]
+    busy.controller.session.search = lambda words: results
+    busy.start("rush")
+    wait_for_search(busy)
+    orders = []
+    for _ in range(4):
+        orders.append([track.video_id for track in busy.view.tracks])
+        busy.currentWidget().order.click()
+    queue = ["abc", "def"]
+    assert orders == [
+        ["medium", "long", "short", *queue],
+        ["short", "medium", "long", *queue],
+        ["long", "medium", "short", *queue],
+        ["medium", "long", "short", *queue],
+    ]
+
+
+def test_order_stays_for_the_next_search(busy):
+    busy.view.use_next_order()
+    long = Song("Rush", "long", "", duration=300)
+    short = Song("Rush", "short", "", duration=100)
+    busy.controller.session.search = lambda words: [("l", "long", long), ("s", "short", short)]
+    busy.start("rush")
+    wait_for_search(busy)
+    assert [track.video_id for track in busy.view.results] == ["s", "l"]
+
+
 def test_playlist_link_during_a_download_stays_in_the_field(busy):
     busy.currentWidget().link.setText(PLAYLIST)
     busy.start(PLAYLIST)

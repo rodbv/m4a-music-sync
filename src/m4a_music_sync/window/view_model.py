@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from m4a_music_sync.naming import names_in
-from m4a_music_sync.states import STAGES, SoundState, Stage, State
+from m4a_music_sync.states import STAGES, Order, SoundState, Stage, State
 
 STATES = {
     State.FOUND: "baixar",
@@ -15,6 +15,11 @@ STATES = {
     State.FAILED: "falhou",
     State.COPYING: "copiando",
     State.ON_PLAYER: "no player",
+}
+ORDERS = {
+    Order.RELEVANCE: "Mais relevantes",
+    Order.SHORTEST: "Mais curtas",
+    Order.LONGEST: "Mais longas",
 }
 AT_WORK = {State.DOWNLOADING, State.PROCESSING, State.COPYING}
 UNFINISHED = {State.WAITING, State.DOWNLOADING, State.PROCESSING}
@@ -28,6 +33,7 @@ class Track:
     path: str = ""
     video_id: str = ""
     duration: int = 0
+    rank: int = 0  # Place in the search results.
     state: State = State.WAITING
     fraction: float = 0
 
@@ -61,6 +67,7 @@ class ViewModel:
         self.sound = SoundState.STOPPED
         self.sound_track = None
         self.sound_position = 0.0  # Seconds.
+        self.order = Order.RELEVANCE
         self.tracks = []
         self.start_run()
 
@@ -118,10 +125,28 @@ class ViewModel:
 
     def show_results(self, results):
         """The results come first, because the user is looking for them."""
-        others = list(self.tracks)
-        for result in results:
+        for rank, result in enumerate(results):
             self.show_result(*result)
-        self.tracks = self.tracks[len(others) :] + others
+            self._by_video[result[0]].rank = rank
+        self.sort_results()
+
+    def use_next_order(self):
+        orders = list(ORDERS)
+        self.order = orders[(orders.index(self.order) + 1) % len(orders)]
+        self.sort_results()
+
+    def sort_results(self):
+        keys = {
+            Order.RELEVANCE: lambda track: track.rank,
+            Order.SHORTEST: lambda track: track.duration,
+            Order.LONGEST: lambda track: -track.duration,
+        }
+        others = [track for track in self.tracks if track.state != State.FOUND]
+        self.tracks = sorted(self.results, key=keys[self.order]) + others
+
+    @property
+    def results(self):
+        return [track for track in self.tracks if track.state == State.FOUND]
 
     def update_stage(self, stage, done, total):
         self.stages[stage] = done / total if total else 1.0

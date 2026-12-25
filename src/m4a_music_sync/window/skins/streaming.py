@@ -35,6 +35,7 @@ class Streaming(Skin):
                            font: 600 16px "Fira Sans" }}
             QPushButton:hover {{ background: #3a3a55 }}
             #eject {{ background: #3a3a55; border-radius: 15px; font-size: 14px }}
+            #order {{ border-radius: 13px; font-size: 14px }}
             #eject:hover {{ background: #55557a }}
             QPushButton:disabled {{ color: #6b6b80 }}
         """
@@ -52,6 +53,7 @@ class Streaming(Skin):
         self.put(self.go, w - 130, 26, 106, 46)
         self.put(self.message, 282, 72, w - 300, 22)
         self.put(self.eject_button, 38, h - 60, 174, 30)
+        self.put(self.order, w - 184, 137, 160, 27)
         self.put(self.scroll, 280, 166, w - 290, h - 176)
 
     def paint(self, p, w, h):

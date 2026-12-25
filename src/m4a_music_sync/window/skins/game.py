@@ -26,6 +26,7 @@ class Game(Skin):
             QPushButton {{ background: #0c2430; color: {CYAN}; border: 2px solid {CYAN};
                            font: 800 14px "JetBrains Mono" }}
             QPushButton:hover {{ background: {CYAN}; color: #04090e }}
+            #order {{ font-size: 12px; border-width: 1px }}
             QPushButton:disabled {{ color: {LINE}; border-color: {LINE} }}
         """
 
@@ -37,6 +38,7 @@ class Game(Skin):
         self.put(self.options, w - 106, 22, 82, 46)
         self.put(self.message, 26, 67, w - 50, 21)
         self.put(self.eject_button, 94, h - 186, 150, 32)
+        self.put(self.order, w - 208, 93, 172, 26)
         self.put(self.scroll, 342, 124, w - 342 - 28, h - 124 - 148)
 
     def paint(self, p, w, h):
