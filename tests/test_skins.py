@@ -1,0 +1,135 @@
+import pytest
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
+from window_tools import LINK, SONG, fake_download, wait
+
+from m4a_music_sync.settings import Settings
+from m4a_music_sync.song import Song
+from m4a_music_sync.window.skins import SKINS, m2
+
+
+@pytest.mark.parametrize("skin", SKINS)
+def test_click_on_a_result_only_selects_it_and_its_button_downloads_it(window, tmp_path, skin):
+    window.use_skin(skin)
+    other = Song("Someone", "Great Days (Cover)", "Great Days (Cover)")
+    session = window.controller.session
+    session.search = lambda words: [("abc", "GREAT DAYS", SONG), ("def", "cover", other)]
+    fake_download(window, tmp_path)
+    download, links = session.download, []
+    session.download = lambda link, **events: links.append(link) or download(link, **events)
+    window.start("great dais")
+    wait(window)
+    assert [track.state for track in window.view.tracks] == ["found", "found"]
+    assert not links
+
+    window.show()
+    skin = window.currentWidget()
+    skin.refresh()
+    area = skin.songs.area(0)
+    cover = area.topLeft().toPoint() + QPoint(30, 30)
+    QTest.mouseClick(skin.songs, Qt.MouseButton.LeftButton, pos=cover)
+    assert window.view.selected is window.view.tracks[0]
+    assert not links
+
+    button = skin.download_button(area).center().toPoint()
+    QTest.mouseClick(skin.songs, Qt.MouseButton.LeftButton, pos=button)
+    wait(window)
+    assert links == ["https://www.youtube.com/watch?v=abc"]
+    assert [track.state for track in window.view.tracks] == ["on_player", "found"]
+
+
+def test_result_shows_the_file_as_the_download_names_it(window):
+    window.view.show_result("abc", "Coda - GREAT DAYS (Official Video) [4K]", SONG)
+    track = window.view.hero
+    assert track.title == "Coda - GREAT DAYS (Official Video) [4K]"
+    assert m2.file_name(track) == "Coda - Great Days.m4a"
+
+
+@pytest.mark.parametrize(
+    ("text", "label"), [("", "BUSCAR"), ("great days", "BUSCAR"), (LINK, "BAIXAR")]
+)
+def test_button_says_what_it_will_do(window, text, label):
+    window.use_skin("cyberpunk")
+    window.currentWidget().link.setText(text)
+    window.currentWidget().refresh()
+    assert window.currentWidget().go.text() == label
+
+
+def test_player_drawing_says_if_the_player_is_connected(window, tmp_path):
+    assert window.view.connection == ("CONECTADO", "ok")
+    (tmp_path / "player").rename(tmp_path / "away")
+    window.controller.look_for_player()
+    assert window.view.connection == ("DESCONECTADO", "off")
+
+
+@pytest.mark.parametrize("skin", SKINS)
+def test_every_skin_draws_every_song_state(window, skin):
+    states = "found waiting downloading processing ready repeated failed copying on_player".split()
+    for number, state in enumerate(states):
+        window.view.update_song(str(number), SONG, state, 0.5)
+    window.use_skin(skin)
+    window.show()
+    picture = window.grab().toImage()
+    colors = {
+        picture.pixel(x, y)
+        for x in range(0, picture.width(), 9)
+        for y in range(0, picture.height(), 9)
+    }
+    assert len(colors) > 20
+
+
+@pytest.mark.parametrize("skin", SKINS)
+def test_every_skin_shows_the_song_on_the_player(window, skin, monkeypatch):
+    shown = []
+    monkeypatch.setattr(m2, "paint_m2", lambda p, body, outline, track, **_: shown.append(track))
+    window.view.update_song("0", SONG, "waiting")
+    window.use_skin(skin)
+    window.show()
+    window.grab()
+    assert window.view.tracks[0] in shown
+
+
+def test_click_shows_the_song_on_the_player_and_second_click_returns(window):
+    for number in range(4):
+        window.view.update_song(str(number), SONG, "waiting")
+    window.use_skin("game")
+    window.show()
+    skin = window.currentWidget()
+    skin.refresh()
+    first, last = window.view.tracks[0], window.view.tracks[3]
+    place = skin.songs.area(3).center().toPoint()
+    QTest.mouseClick(skin.songs, Qt.MouseButton.LeftButton, pos=place)
+    assert window.view.hero is last
+    QTest.mouseClick(skin.songs, Qt.MouseButton.LeftButton, pos=place)
+    assert window.view.hero is first
+
+
+def test_skin_change_keeps_the_text_of_the_link(window):
+    window.currentWidget().link.setText(LINK)
+    window.use_next_skin()
+    assert window.currentWidget().link.text() == LINK
+    assert Settings.load(window.settings_path).skin == window.settings.skin
+
+
+@pytest.mark.parametrize("skin", SKINS)
+def test_eject_button_ejects_and_says_to_take_the_cable_out(window, tmp_path, monkeypatch, skin):
+    def eject(player):
+        player.rename(tmp_path / "away")
+
+    monkeypatch.setattr("m4a_music_sync.window.workers.eject", eject)
+    window.use_skin(skin)
+    window.show()
+    QTest.mouseClick(window.currentWidget().eject_button, Qt.MouseButton.LeftButton)
+    wait(window)
+    window.currentWidget().refresh()
+    assert window.view.notice == "Pronto, pode tirar o cabo"
+    assert window.view.connection == ("DESCONECTADO", "off")
+    assert not window.currentWidget().eject_button.isVisible()
+
+
+def test_eject_button_is_hidden_during_the_work(window):
+    window.show()
+    window.view.running = True
+    window.currentWidget().refresh()
+    assert not window.currentWidget().eject_button.isVisible()
+    window.view.running = False

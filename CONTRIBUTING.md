@@ -17,14 +17,22 @@ The tests do not use the network, a sound card or a player.
 | Path | Content |
 |---|---|
 | `links.py`, `youtube.py`, `song.py` | find the video, download it, and find the right names |
+| `naming.py` | how songs and files are called, and how two names are compared |
+| `library.py`, `storage.py`, `settings.py` | the songs on a disk, and the data files |
 | `sync.py`, `player.py`, `session.py` | skip owned songs, copy the new ones to the player |
+| `drives.py` | USB drives, with all the code for Windows and Linux |
+| `states.py` | the stages of a run and the states of a song |
 | `cli.py`, `screen.py` | the terminal version |
 | `window/view_model.py` | what the window shows |
-| `window/controller.py`, `window/sound.py` | the work, in other threads |
+| `window/controller.py`, `window/workers.py`, `window/sound.py` | the work, in other threads |
 | `window/skins/` | the looks of the window |
 
-A skin only draws the view model. To add one, write a subclass of `Skin` and register it in
-`window/skins/__init__.py`. The tests then run on it too.
+Modules outside `window/` never import from it, because the terminal version uses them too.
+
+- **New look:** write a subclass of `Skin` and register it in `window/skins/__init__.py`. A skin
+  only draws the view model. The tests then run on it too.
+- **New slow work:** write a subclass of `Worker` in `window/workers.py`, and start it from a method
+  of `Controller`. Only `Controller` changes the view model, never the worker.
 
 ## Try the window without changing your own settings
 
