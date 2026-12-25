@@ -142,7 +142,7 @@ jobs:
             options=(--target "$GITHUB_SHA"
               --notes "The same app as $BASE, with the newest yt-dlp. The code is the one of $BASE.")
           fi
-          gh release create "v$VERSION" "${files[@]}" "${options[@]}" --prerelease
+          gh release create "v$VERSION" "${files[@]}" "${options[@]}"
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

@@ -60,8 +60,8 @@ The songs in the pictures are invented. Do not commit pictures with real album c
    again with the newest yt-dlp, and that version takes the next number.
 2. Create the tag on `main`: `git tag v0.2.0`, then `git push origin v0.2.0`.
 
-GitHub then builds the Windows installer, installs it, checks the installed program and publishes it
-as a pre-release. The files are in `packaging/`. A pull request that changes them also builds the
+GitHub then builds the Windows installer, installs it, checks the installed program and publishes it.
+The files are in `packaging/`. A pull request that changes them also builds the
 installer, as a file of the workflow run.
 
 To try the package on your own system:
