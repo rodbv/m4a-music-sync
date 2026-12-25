@@ -21,6 +21,17 @@ The texts of the app are in Brazilian Portuguese.
 
 ## Install
 
+### Windows
+
+Download `m4a-music-sync-...-setup.exe` from the
+[releases](https://github.com/rodbv/m4a-music-sync/releases) and open it. It brings everything that
+the app needs. The installer has no paid signature, so Windows shows a warning the first time: press
+`Mais informações`, then `Executar assim mesmo`.
+
+YouTube changes often. If the downloads stop, install the newest release.
+
+### Linux, or to work on the code
+
 1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/),
    [FFmpeg](https://ffmpeg.org/download.html), and [Deno](https://deno.com) or Node.js. All of them
    must be on the PATH.
@@ -32,8 +43,8 @@ cd m4a-music-sync
 uv run m4a-music-sync-window
 ```
 
-The app was tested on Linux with an innioasis M2 player. The Windows version has automated tests
-only.
+The app was tested on Linux with an innioasis M2 player. The Windows version was not tested with a
+player yet.
 
 ## Use the window
 
@@ -85,7 +96,7 @@ The app keeps `settings.json` in `~/.config/m4a-music-sync` on Linux and in
 - Name songs better when Deezer does not have them. Today the channel can become the artist, and a
   title such as `Metallica: Master of Puppets (Manchester, England - June 18, 2019)` is cut at the
   hyphen.
-- Installer for Windows, with FFmpeg and Deno.
+- Say in the window when a newer version exists, and build one each month with the newest yt-dlp.
 - Search by song name in the terminal, and accept Spotify links as the source of names.
 - Recognize a repeated song when one source writes the artist in Japanese and the other in Latin
   letters. Today it is downloaded again.

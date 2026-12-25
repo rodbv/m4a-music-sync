@@ -21,6 +21,11 @@ m4a-music-sync-window = "m4a_music_sync.window.app:main"
 
 [dependency-groups]
 dev = ["pre-commit", "pytest", "ruff"]
+packaging = [
+    "deno>=2.9.10",
+    "imageio-ffmpeg>=0.8.2",
+    "pyinstaller>=6.22.3",
+]
 
 [build-system]
 requires = ["uv_build"]
@@ -37,6 +42,7 @@ ignore = ["SIM905"]
 # The platform of Qt must be chosen before its import.
 "tests/conftest.py" = ["E402"]
 "scripts/make_previews.py" = ["E402"]
+"packaging/make_icon.py" = ["E402"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
