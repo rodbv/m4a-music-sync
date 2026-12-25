@@ -31,7 +31,15 @@ class Session:
 
     def search(self, words):
         """Video id, YouTube title and song of each result, with the song as a download names it."""
-        videos = YouTube(self.settings.browser).search(words)
+        return self._previews(YouTube(self.settings.browser).search(words))
+
+    def playlist(self, link):
+        """The same as `search`, for the videos of a playlist."""
+        videos = YouTube(self.settings.browser).videos(link)
+        # A private or deleted video stays in the playlist without a duration.
+        return self._previews([video for video in videos if video.get("duration")])
+
+    def _previews(self, videos):
         with ThreadPoolExecutor(max_workers=4) as pool:
             songs = pool.map(preview, videos)
             return [

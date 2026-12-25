@@ -41,6 +41,7 @@ class Window(QStackedWidget):
             self.addWidget(skin)
             skin.start.connect(self.start)
             skin.download.connect(self.controller.add)
+            skin.download_all.connect(self.controller.add_all)
             skin.start_playlist.connect(self.start_playlist)
             skin.stop.connect(self.controller.cancel)
             skin.control.connect(self.sound.use)
@@ -91,8 +92,8 @@ class Window(QStackedWidget):
 
     def start(self, text):
         if link := clean_link(text):
-            if self.controller.open_link(link):
-                self.currentWidget().link.clear()
+            self.controller.open_link(link)
+            self.currentWidget().link.clear()
         elif words := words_to_search(text):
             self.controller.search(words)
             self.currentWidget().link.selectAll()
@@ -103,7 +104,7 @@ class Window(QStackedWidget):
         if not self.settings.playlist:
             self.open_options()
         if self.settings.playlist:
-            self.controller.open_link(self.settings.playlist)
+            self.controller.download_link(self.settings.playlist)
 
     def choose_folders(self):
         """The first run needs only the folders. The playlist can wait."""

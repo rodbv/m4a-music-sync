@@ -7,7 +7,7 @@ from PySide6.QtCore import QObject, QTimer
 
 from m4a_music_sync.links import video_id_in, video_link
 from m4a_music_sync.states import Stage, State
-from m4a_music_sync.window.workers import EjectWorker, SearchWorker, SyncWorker
+from m4a_music_sync.window.workers import EjectWorker, PlaylistWorker, SearchWorker, SyncWorker
 
 PREPARING = "Preparando..."
 BLOCKED = "O YouTube bloqueou por enquanto. Tente mais tarde"
@@ -49,31 +49,47 @@ class Controller(QObject):
 
     def search(self, words):
         """Show the songs that YouTube finds. The downloads and the copy continue."""
-        if self.view.searching:
-            return
+        if not self.view.searching:
+            worker = SearchWorker(self.session, words)
+            worker.found.connect(self.on_found)
+            self.run_search(worker, "Procurando...")
+
+    def open_playlist(self, link):
+        """Show the songs of a playlist. The user then chooses some of them, or all."""
+        if not self.view.searching:
+            worker = PlaylistWorker(self.session, link)
+            worker.found.connect(self.on_playlist)
+            self.run_search(worker, "Abrindo a playlist...")
+
+    def run_search(self, worker, notice):
         self.view.start_search()
         self.view.searching = True
-        self.view.notice = "Procurando..."
-        self.search_worker = worker = SearchWorker(self.session, words)
-        worker.found.connect(self.on_found)
+        self.view.notice = notice
+        self.search_worker = worker
         worker.error.connect(self.on_search_error)
         worker.finished.connect(self.on_search_finished)
         worker.start()
 
     def open_link(self, link):
-        """Download a link. During other work, a video waits in the queue. Return False if the
-        link must be tried again later.
-        """
+        """Download a video, after the songs of the queue, or show the songs of a playlist."""
+        video_id = video_id_in(link)
+        if not video_id:
+            self.open_playlist(link)
+        elif self.view.running:
+            self.add(video_id)
+        else:
+            self.download_link(link)
+
+    def download_link(self, link):
+        """Download a video or a whole playlist now."""
         if not self.view.running:
             self.view.start_run()
             self.start_queue()
             self.start(link)
-        elif video_id := video_id_in(link):
-            self.add(video_id)
-        else:
-            self.view.notice = "Espere as músicas da fila para baixar uma playlist"
-            return False
-        return True
+
+    def add_all(self):
+        for track in self.view.results:
+            self.add(track.video_id)
 
     def start(self, link=None):
         """Download a link and copy the waiting songs. Without a link, only copy."""
@@ -199,6 +215,14 @@ class Controller(QObject):
             self.view.update_stage(Stage.SEARCH, 1, 1)
         found = "Clique em uma música e aperte o play do player para ouvir"
         self.view.notice = found if songs else "Não achei essa música"
+
+    def on_playlist(self, songs):
+        self.view.show_results(songs, self.session.history)
+        self.view.is_playlist = True
+        count = len(self.view.results)
+        self.view.notice = f"{count} músicas novas. Escolha algumas ou baixe todas"
+        if not count:
+            self.view.notice = "Nenhuma música nova nessa playlist"
 
     def on_search_error(self, message):
         self.view.notice = message

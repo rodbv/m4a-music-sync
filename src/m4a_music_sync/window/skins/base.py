@@ -4,7 +4,7 @@ from PySide6.QtCore import QPointF, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPolygonF
 from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QScrollArea, QWidget
 
-from m4a_music_sync.links import clean_link
+from m4a_music_sync.links import clean_link, video_id_in
 from m4a_music_sync.states import State
 from m4a_music_sync.window.skins.wheel import control_at
 from m4a_music_sync.window.view_model import ORDERS
@@ -124,6 +124,7 @@ class Skin(QWidget):
 
     start = Signal(str)
     download = Signal(str)
+    download_all = Signal()
     select = Signal(object)
     control = Signal(str, float)  # Of the drawing of the player.
     start_playlist = Signal()
@@ -149,6 +150,9 @@ class Skin(QWidget):
         self.order.setObjectName("order")
         self.order.setToolTip("Muda a ordem dos resultados da busca")
         self.order.clicked.connect(self.use_next_order)
+        self.all = QPushButton(self.case("Baixar todas"), self)
+        self.all.setObjectName("all")
+        self.all.clicked.connect(self.download_all)
         self.eject_button = QPushButton(self.case("Ejetar"), self)
         self.eject_button.setObjectName("eject")
         self.eject_button.clicked.connect(self.eject)
@@ -158,6 +162,7 @@ class Skin(QWidget):
             self.skins,
             self.options,
             self.order,
+            self.all,
             self.eject_button,
         ):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -205,13 +210,15 @@ class Skin(QWidget):
 
     def refresh(self):
         """Show the current state of the view model."""
-        action = "Baixar" if clean_link(self.link.text()) else "Buscar"
+        link = clean_link(self.link.text())
+        action = "Buscar" if not link else "Baixar" if video_id_in(link) else "Abrir"
         self.go.setText(self.case(action))
         self.message.setText(self.view.notice)
         self.go.setEnabled(not self.view.searching)
         results = self.view.results
         self.order.setText(self.case(ORDERS[self.view.order]))
         self.order.setVisible(len(results) > 1)
+        self.all.setVisible(self.view.is_playlist and len(results) > 1)
         self.eject_button.setVisible(self.view.can_eject)
         self.playlist.setText(self.case("Parar" if self.view.running else "Baixar playlist"))
         self.playlist.setEnabled(not self.view.copying and not self.view.ejecting)

@@ -69,6 +69,7 @@ class ViewModel:
         self.sound_track = None
         self.sound_position = 0.0  # Seconds.
         self.order = Order.RELEVANCE
+        self.is_playlist = False  # The results are the songs of a playlist.
         self.tracks = []
         self.start_run()
 
@@ -86,6 +87,7 @@ class ViewModel:
 
     def start_search(self):
         """Remove the old results. The songs of a run that continues stay in the list."""
+        self.is_playlist = False
         if self.running:
             self.keep_only({*AT_WORK, State.WAITING, State.READY, State.FAILED})
         else:
@@ -125,11 +127,14 @@ class ViewModel:
         self.update_song(video_id, song, State.FOUND)
         self._by_video[video_id].title = title
 
-    def show_results(self, results):
+    def show_results(self, results, known_videos=()):
         """The results come first, because the user is looking for them."""
         for rank, result in enumerate(results):
             self.show_result(*result)
-            self._by_video[result[0]].rank = rank
+            track = self._by_video[result[0]]
+            track.rank = rank
+            if track.state == State.FOUND and track.video_id in known_videos:
+                track.state = State.REPEATED
         self.sort_results()
 
     def use_next_order(self):

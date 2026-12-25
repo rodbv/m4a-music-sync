@@ -52,6 +52,17 @@ class SearchWorker(Worker):
         self.found.emit(self.session.search(self.words))
 
 
+class PlaylistWorker(Worker):
+    found = Signal(object)
+
+    def __init__(self, session, link):
+        super().__init__(session)
+        self.link = link
+
+    def work(self):
+        self.found.emit(self.session.playlist(self.link))
+
+
 class EjectWorker(Worker):
     ejected = Signal()
 

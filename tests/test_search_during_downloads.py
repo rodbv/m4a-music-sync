@@ -250,12 +250,12 @@ def test_order_stays_for_the_next_search(busy):
     assert [track.video_id for track in busy.view.results] == ["s", "l"]
 
 
-def test_playlist_link_during_a_download_stays_in_the_field(busy):
-    busy.currentWidget().link.setText(PLAYLIST)
+def test_playlist_link_during_a_download_shows_its_songs(busy):
+    busy.controller.session.playlist = lambda link: [("new", "Tom Sawyer", OTHER)]
     busy.start(PLAYLIST)
-    assert "Espere" in busy.view.notice
-    assert busy.currentWidget().link.text() == PLAYLIST
-    assert busy.controller.queue == ["def"]
+    wait_for_search(busy)
+    assert states(busy)["new"] == "found"
+    assert states(busy)["def"] == "waiting"
 
 
 @pytest.mark.parametrize("skin", SKINS)

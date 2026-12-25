@@ -13,6 +13,7 @@ The texts of the app are in Brazilian Portuguese.
 ## Features
 
 - Search by name, spelling mistakes included, or paste a link to a video or playlist.
+- Choose some songs of a playlist, or download all of them.
 - Results without Shorts and without clips of less than one minute, by relevance or by duration.
 - Listen to a song before the download.
 - Names, album, track number and square cover from Deezer, when it has the same song.
@@ -51,7 +52,8 @@ player yet.
 
 1. Choose the folder for the songs on the PC, connect the player and press its button, for example
    `Usar M2`. On Linux, open the player once in the file manager first.
-2. Type the name of a song, or paste a link.
+2. Type the name of a song, or paste a link. A link to a playlist shows its songs, and `Baixar todas`
+   downloads all of them.
 3. Click a song to see how it will look on the player. The wheel of the drawing plays it and changes
    to the next one, and the blue bar jumps to another point. A song that is not downloaded takes
    about 10 seconds to start.
@@ -59,7 +61,7 @@ player yet.
    while the queue continues: the corner with the state of the player shows its progress.
 5. Wait for `PODE EJETAR`, press `Ejetar`, and take the cable out when the app says so.
 
-`Baixar playlist` downloads the new songs of the playlist chosen in `Opções`. The playlist must be
+`Baixar playlist` downloads at once the new songs of the playlist chosen in `Opções`. The playlist must be
 public or unlisted. While the app works, this button is `Parar`. `Ctrl+T` or the `Skins` button changes the look at any time.
 
 ## Use the terminal
