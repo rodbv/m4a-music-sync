@@ -56,7 +56,7 @@ jobs:
         timeout-minutes: 5
         run: |
           $app = "$env:LOCALAPPDATA\Programs\m4a-music-sync"
-          $link = "https://www.youtube.com/watch?v=BaW_jenozKc"
+          $link = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
           $check = Start-Process "$app\m4a-music-sync.exe" "--self-check download.txt $link" -Wait -PassThru
           Get-Content download.txt
           exit $check.ExitCode
