@@ -102,8 +102,14 @@ class Controller(QObject):
             self.start_next()
 
     def start_queue(self):
-        self.view.notice, self.view.problem = PREPARING, ""
+        self.set_problem("")
+        self.view.notice = PREPARING
         self.totals.clear()
+
+    def set_problem(self, message, from_copy=False):
+        self.view.problem, self.copy_failed = message, from_copy
+        if message:
+            self.view.notice = message
 
     def start_next(self):
         self.view.start_next_song()
@@ -115,6 +121,7 @@ class Controller(QObject):
             self.view.ejecting = True
             worker = EjectWorker(self.session, player)
             worker.ejected.connect(self.on_ejected)
+            self.set_problem("")
             self.view.notice = "Ejetando..."
             self.run(worker)
 
@@ -166,7 +173,7 @@ class Controller(QObject):
             # The copy worked now. The problem of a download must stay visible.
             if self.view.notice == self.view.problem:
                 self.view.notice = ""
-            self.view.problem, self.copy_failed = "", False
+            self.set_problem("")
 
     def on_copy_started(self):
         self.view.copying = True
@@ -184,7 +191,7 @@ class Controller(QObject):
             self.view.notice = "Nenhuma música nova"
         if result.blocked:
             self.queue.clear()
-            self.view.notice = self.view.problem = BLOCKED
+            self.set_problem(BLOCKED)
 
     def on_found(self, songs):
         self.view.show_results(songs)
@@ -203,9 +210,9 @@ class Controller(QObject):
         self.view.notice = "Pronto, pode tirar o cabo"
 
     def on_error(self, message):
-        self.copy_failed = self.view.copying
+        from_copy = self.view.copying
         self.view.stop_copy()
-        self.view.notice = self.view.problem = message
+        self.set_problem(message, from_copy)
 
     def on_finished(self):
         self.view.running = self.view.ejecting = False

@@ -8,6 +8,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from window_tools import LINK, SONG, wait, wait_for_search
 
+from m4a_music_sync.drives import EjectFailed
 from m4a_music_sync.song import Song
 from m4a_music_sync.sync import Result
 from m4a_music_sync.window.skins import SKINS
@@ -156,6 +157,37 @@ def test_copy_error_stays_visible_after_a_search(window):
     window.start(LINK)
     wait(window)
     assert not window.view.problem
+
+
+def test_eject_that_works_removes_the_error_of_the_first_try(window, monkeypatch):
+    def fail(player):
+        raise EjectFailed
+
+    monkeypatch.setattr("m4a_music_sync.window.workers.eject", fail)
+    window.controller.eject()
+    wait(window)
+    assert "ejetar" in window.view.player[1]
+    monkeypatch.setattr("m4a_music_sync.window.workers.eject", lambda player: None)
+    window.controller.eject()
+    wait(window)
+    assert not window.view.problem
+
+
+def test_block_stays_visible_when_the_copy_works_after_a_failed_copy(window):
+    def fail(player, report):
+        raise OSError("No space left on device")
+
+    session = window.controller.session
+    session.download = lambda link, **_: Result()
+    session.copy = fail
+    window.start(LINK)
+    wait(window)
+    session.download = lambda link, **_: Result(blocked=True)
+    session.copy = lambda player, report: None
+    window.start(LINK)
+    wait(window)
+    assert "bloqueou" in window.view.problem
+    assert "bloqueou" in window.view.notice
 
 
 def test_song_that_failed_stays_in_the_list_and_can_be_tried_again(busy):
