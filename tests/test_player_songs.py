@@ -8,7 +8,7 @@ import wave
 import mutagen
 import pytest
 from PySide6.QtCore import QBuffer, QPoint, Qt
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtGui import QColor, QImage, QPixmap
 from PySide6.QtMultimedia import QMediaPlayer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMenu
@@ -526,8 +526,12 @@ def test_new_cover_with_the_same_names_replaces_the_picture(full, wrong, tmp_pat
     subprocess.run([*command, str(picture)], check=True)
     before = read_song(wrong.file)[0]
     song = Song("Beyonce", "Sory", "L", cover_url=picture.as_uri())
+    full.covers.from_files[wrong.file] = QPixmap(4, 4)
     full.controller.edit(wrong, song)
+    full.covers.get(wrong, 42)
+    assert not full.covers.reader.isRunning()
     settle(full)
+    assert wrong.file not in full.covers.from_files
     after = read_song(tmp_path / "player" / wrong.path)[0]
     assert after != before
     assert QImage.fromData(after).pixelColor(9, 9).blue() > 200
@@ -662,3 +666,40 @@ def test_delete_button_of_the_editor_asks_first(full, monkeypatch, answer):
     monkeypatch.setattr(full.controller, "delete", lambda track: deleted.append(track.title))
     full.edit_song(full.view.shown[0])
     assert deleted == (["Sorry"] if answer else [])
+
+
+def test_song_that_is_twice_in_a_playlist_plays_once(full, media):
+    songs = {track.title: song_id(track.path) for track in full.view.shown}
+    order = ("Sorry", "Limelight", "Sorry", "voz")
+    full.view.playlists = {"Treino": [songs[title] for title in order]}
+    full.view.open_player_playlist("Treino")
+    full.sound.play_song(full.view.shown[0])
+    heard = [full.view.hero.title]
+    while full.view.sound == SoundState.PLAYING and len(heard) < 9:
+        end_song(full)
+        heard.append(full.view.hero.title)
+    assert heard[:3] == ["Sorry", "Limelight", "voz"]
+    assert len(heard) == 4
+
+
+def test_playlist_never_receives_the_old_path_of_a_changed_song(full, tmp_path):
+    track = full.view.shown[0]
+    full.controller.delete(track)
+    full.controller.change_playlist("Treino", track)
+    full.controller.worker.wait()
+    QApplication.processEvents()
+    full.controller.change_playlist("Treino", track)
+    settle(full)
+    settle(full)
+    assert full.view.playlists == {}
+    assert not (tmp_path / "player" / "Treino.m3u").exists()
+
+
+def test_files_of_the_player_stay_closed_during_a_change(full, media):
+    full.controller.delete(full.view.shown[0])
+    full.sound.play_song(full.view.shown[1])
+    assert full.view.sound == SoundState.STOPPED
+    settle(full)
+    settle(full)
+    full.sound.play_song(full.view.shown[1])
+    assert full.view.sound == SoundState.PLAYING

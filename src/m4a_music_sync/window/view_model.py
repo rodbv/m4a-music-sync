@@ -171,6 +171,11 @@ class ViewModel:
         self.tracks = found + self.tracks
 
     @property
+    def can_read_player(self):
+        """False while the app needs the files of the player closed."""
+        return self.player_connected and not self.ejecting and not self.saving
+
+    @property
     def shows_player(self):
         return self.search_in == SearchIn.PLAYER
 
@@ -204,10 +209,12 @@ class ViewModel:
             self.selected = next((song for song in songs if song_id(song.path) == path), None)
 
     def forget_song(self, file):
-        """The next list reads the song again."""
+        """The song leaves the list, until the next one has its new path."""
         track = self._player_tracks.pop(file, None)
-        if track and track is self.selected:
+        if track is self.selected:
             self.selected = None
+        for songs in (self.player_songs or [], self.filtered_songs, self.deleted_songs):
+            songs[:] = [song for song in songs if song is not track]
 
     def forget_player_songs(self):
         self.player_songs, self.filtered_songs = None, []
@@ -233,7 +240,8 @@ class ViewModel:
         if not playlist:
             return songs
         by_id = {song_id(song.path): song for song in songs}
-        return [by_id[song] for song in self.playlists[playlist] if song in by_id]
+        # A song can be twice in the file of a playlist. The list shows it once.
+        return [by_id[song] for song in dict.fromkeys(self.playlists[playlist]) if song in by_id]
 
     def open_player_playlist(self, name):
         self.playlist, self.selected = name, None

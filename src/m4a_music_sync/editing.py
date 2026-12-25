@@ -40,13 +40,14 @@ def edit_song(folder, path, song, backups, playlist_backups):
     if not same_file:
         rename_in_playlists(folder, path, song.path, song.title, Path(playlist_backups))
         _remove(folder, path)
+    _finish_writing()
     return song.path
 
 
 def delete_song(folder, path, deleted, backups):
     """Move a song from the player to `deleted`, a folder on the PC."""
     folder = Path(folder)
-    _copy(folder / path, Path(deleted) / path)
+    _copy(folder / path, _free_place(Path(deleted) / path))
     remove_from_playlists(folder, path, backups)
     _remove(folder, path)
 
@@ -59,6 +60,15 @@ def restore_song(folder, path, deleted):
     _remove(Path(deleted), path)
 
 
+def _free_place(file):
+    """Another deleted song can have the same path, and it must stay."""
+    number, place = 1, file
+    while place.exists():
+        number += 1
+        place = file.with_stem(f"{file.stem} ({number})")
+    return place
+
+
 def _copy(source, destination):
     for _ in copy_file(source, destination):
         pass
@@ -67,6 +77,11 @@ def _copy(source, destination):
 def _remove(folder, path):
     (folder / path).unlink()
     remove_empty_folders((folder / path).parent, folder)
+    _finish_writing()
+
+
+def _finish_writing():
+    """The cable can leave as soon as the app says so."""
     if hasattr(os, "sync"):
         os.sync()
 

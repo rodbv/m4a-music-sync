@@ -4,7 +4,7 @@ import shutil
 
 import pytest
 
-from m4a_music_sync.editing import edit_song
+from m4a_music_sync.editing import delete_song, edit_song
 from m4a_music_sync.song import Song
 
 OLD = "Beyonce/L/Beyonce - Sory.m4a"
@@ -68,3 +68,12 @@ def test_full_player_keeps_the_song(folder, tmp_path, monkeypatch):
             tmp_path / "lists",
         )
     assert files(folder) == [OLD]
+
+
+def test_two_deleted_songs_with_the_same_path_are_both_kept(folder, tmp_path):
+    for content in ("one", "two"):
+        (folder / OLD).parent.mkdir(parents=True, exist_ok=True)
+        (folder / OLD).write_text(content)
+        delete_song(folder, OLD, tmp_path / "deleted", tmp_path / "lists")
+    kept = sorted(file.read_text() for file in (tmp_path / "deleted").rglob("*.m4a"))
+    assert (kept, files(folder)) == (["one", "two"], [])

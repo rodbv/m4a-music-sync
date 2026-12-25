@@ -63,12 +63,19 @@ player yet.
    published songs, `YouTube` has everything, also covers of fans, and `Playlists` has playlists and
    albums. `Abrir` shows the songs of a playlist, and `Baixar todas` downloads the new ones.
    `No player` lists the songs of the connected player: type to filter them, and press `Tocar`.
+   The next songs play after it, in the order of the list or in a random one.
 3. Click a song to see how it will look on the player. The wheel of the drawing plays it and changes
    to the next one, and the blue bar jumps to another point. A song that is not downloaded takes
    about 10 seconds to start.
 4. Press `Baixar` on the songs that you want. They wait in a queue. You can search for more songs
    while the queue continues: the corner with the state of the player shows its progress.
 5. Wait for `PODE EJETAR`, press `Ejetar`, and take the cable out when the app says so.
+
+In the tab `No player`, each song has two more buttons. `+` puts it in a playlist of the player, or
+takes it out. The pencil corrects its names and its cover, with suggestions from Deezer and iTunes, and
+can delete the song from the player. `Todas` chooses a playlist, and also shows `Apagadas`, where
+`Devolver` puts a deleted song back. Before the first change of a song or playlist, the app keeps a copy
+in its settings folder on the PC.
 
 While the app downloads, `Parar` ends the queue after the current song. `Ctrl+T` or the `Skins` button
 changes the look at any time.

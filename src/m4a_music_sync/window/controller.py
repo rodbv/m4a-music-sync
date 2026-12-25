@@ -2,7 +2,7 @@
 
 from collections import Counter, deque
 
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QObject, QTimer, Signal
 
 from m4a_music_sync.drives import Mounter, free_space
 from m4a_music_sync.playlists import change_playlist, delete_playlist
@@ -23,6 +23,8 @@ PLAYLIST_FAILED = "Não consegui abrir essa playlist. Tente outra"
 
 
 class Controller(QObject):
+    song_changed = Signal(str)  # Its file, so the window reads the cover again.
+
     def __init__(self, session, view, parent=None):
         super().__init__(parent)
         self.session, self.view = session, view
@@ -37,6 +39,7 @@ class Controller(QObject):
         self.served_player = None  # The connected player that already had its copy.
         self.queue = []  # Ids of the results that the user clicked.
         self.mounter = Mounter()
+        self.list_after_write = False
         self.changes = deque()  # Of the playlists, until the worker writes them.
         self.writer = None
         self.view.search_in = SearchIn(session.settings.search_in)
@@ -90,7 +93,9 @@ class Controller(QObject):
 
     def on_listed(self, player, files, playlists, deleted):
         if player == self.listed_player:
-            if not self.writer:  # Otherwise the view is newer than the files.
+            if self.writer:  # The view is newer than what the list read.
+                self.list_after_write = True
+            else:
                 self.view.playlists = playlists
             self.view.show_deleted_songs(self.session.deleted_songs, deleted)
             self.view.show_player_songs(player, files)
@@ -98,7 +103,10 @@ class Controller(QObject):
     def change_playlist(self, name, track):
         """Put a song in a playlist, or take it out if it is there. A new name makes a playlist."""
         player = self.session.player()
-        if not player or self.view.ejecting or track not in (self.view.player_songs or ()):
+        # The path of the song can change while the app saves another change.
+        if not self.view.can_read_player or not player:
+            return
+        if all(track is not song for song in self.view.player_songs or ()):
             return
         name, inside = self.view.change_playlist(name, track)
         self.changes.append((change_playlist, player, name, track.path, track.title, inside))
@@ -132,7 +140,9 @@ class Controller(QObject):
     def change_song(self, track, change, notice, wanted=""):
         """Do a change that must not stop, and list the songs again. `wanted` is then selected."""
         player = self.session.player()
-        if not player or self.view.running or self.writer:
+        songs = [*(self.view.player_songs or ()), *self.view.deleted_songs]
+        is_listed = any(track is song for song in songs)
+        if not player or not is_listed or self.view.running or self.writer:
             self.view.notice = "Espere um pouco e tente de novo"
             return
         self.set_problem("")
@@ -146,11 +156,12 @@ class Controller(QObject):
     def on_song_changed(self):
         self.view.notice = self.done_notice
         self.view.forget_song(self.changed_file)
+        self.song_changed.emit(self.changed_file)
         self.view.wanted = self.wanted
 
     def delete_playlist(self, name):
         player = self.session.player()
-        if player and not self.view.ejecting and name in self.view.playlists:
+        if player and self.view.can_read_player and name in self.view.playlists:
             self.view.delete_playlist(name)
             self.changes.append((delete_playlist, player, name))
             self.view.notice = f"Playlist {name} apagada. As músicas continuam no player"
@@ -167,6 +178,9 @@ class Controller(QObject):
         self.writer.wait()
         self.writer = None
         self.write_playlists()
+        if self.list_after_write and not self.writer:
+            self.list_after_write = False
+            self.list_songs()
 
     def on_playlist_error(self, _):
         self.changes.clear()

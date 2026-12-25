@@ -43,7 +43,8 @@ class Window(QStackedWidget):
         self.sound.problem.connect(self.show_notice)
         self.updater = Updater(self, Path(folder))
         self.covers = Covers(self)
-        self.covers.reads_files = lambda: self.view.player_connected and not self.view.ejecting
+        self.controller.song_changed.connect(self.covers.forget)
+        self.covers.reads_files = lambda: self.view.can_read_player
         self.search_text = ""  # Stays here while the field filters the songs of the player.
         self.skins = {key: skin(self.view, self.covers) for key, skin in SKINS.items()}
         for skin in self.skins.values():
@@ -62,7 +63,7 @@ class Window(QStackedWidget):
             skin.choose_playlist.connect(self.show_playlists)
             skin.add_to_playlist.connect(self.show_playlists_of)
             skin.edit.connect(self.edit_song)
-            skin.restore.connect(self.controller.restore)
+            skin.restore.connect(self.restore_song)
             skin.choose_skin.connect(self.show_skin_menu)
             skin.open_options.connect(lambda: self.open_options())
         self.use_skin(settings.skin if settings.skin in SKINS else next(iter(SKINS)))
@@ -197,10 +198,7 @@ class Window(QStackedWidget):
         question = f"Apagar {track.title} do player?"
         detail = "Ela vai para Apagadas, e dá para devolver depois."
         if not editor.delete or self.ask(question, detail, "Apagar"):
-            # Windows does not move an open file.
-            self.sound.release_player()
-            self.covers.reader.release()
-            self.covers.forget(track.file)
+            self.release_files()
             if editor.delete:
                 self.controller.delete(track)
             else:
@@ -231,10 +229,18 @@ class Window(QStackedWidget):
             self.view.use_next_order()
         self.currentWidget().refresh()
 
+    def restore_song(self, track):
+        self.release_files()
+        self.controller.restore(track)
+
     def eject(self):
+        self.release_files()
+        self.controller.eject()
+
+    def release_files(self):
+        """Windows does not move an open file, and does not eject its drive."""
         self.sound.release_player()
         self.covers.reader.release()
-        self.controller.eject()
 
     def choose_folders(self):
         self.open_options(first_run=True)

@@ -139,7 +139,7 @@ class Sound(QObject):
         self.stop()
         if track.state == State.PLAYLIST:
             return
-        if track.file and self.view.ejecting:
+        if track.file and not self.view.can_read_player:
             return
         self.view.sound_track, self.view.sound_position = track, 0.0
         if track.file:

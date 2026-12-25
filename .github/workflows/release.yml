@@ -117,6 +117,7 @@ jobs:
           path: |
             dist/*-setup.exe
             uv.lock
+            base.txt
           if-no-files-found: error
   release:
     if: >-
@@ -133,12 +134,15 @@ jobs:
       - run: |
           mv dist/*-setup.exe .
           sha256sum *-setup.exe | tee SHA256SUMS.txt
-          notes=(--generate-notes)
+          files=(*-setup.exe SHA256SUMS.txt uv.lock)
+          options=(--generate-notes)
           if [ -n "$BASE" ]; then
-            notes=(--target "$(gh api "repos/$GH_REPO/commits/$BASE" --jq .sha)"
-              --notes "The same app as $BASE, with the newest yt-dlp.")
+            files+=(base.txt)
+            # GitHub does not let a workflow put a tag on a commit with other workflow files.
+            options=(--target "$GITHUB_SHA"
+              --notes "The same app as $BASE, with the newest yt-dlp. The code is the one of $BASE.")
           fi
-          gh release create "v$VERSION" *-setup.exe SHA256SUMS.txt uv.lock "${notes[@]}" --prerelease
+          gh release create "v$VERSION" "${files[@]}" "${options[@]}" --prerelease
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

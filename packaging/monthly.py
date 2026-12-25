@@ -1,6 +1,6 @@
 """Prepare the monthly version: the last release with the newest yt-dlp. GitHub Actions runs it.
 
-It checks out the tag of the release, so changes in main that are not released stay out.
+It uses the code of that release, so changes in main that are not released stay out.
 """
 
 import json
@@ -35,10 +35,16 @@ def packages(lock):
 def main():
     releases = json.loads(run("gh", "release", "list", "--limit", "100", "--json", "tagName"))
     last, version = next_version([release["tagName"] for release in releases])
-    run("git", "checkout", "--force", last)
-    # The lock of a monthly release is only in its files, because it has no commit.
     assets = json.loads(run("gh", "release", "view", last, "--json", "assets"))["assets"]
-    if any(asset["name"] == "uv.lock" for asset in assets):
+    files = {asset["name"] for asset in assets}
+    # The tag of a monthly release is on main, which can have changes that are not released.
+    base = last
+    if "base.txt" in files:
+        run("gh", "release", "download", last, "--pattern", "base.txt", "--clobber")
+        base = Path("base.txt").read_text("utf-8").strip()
+    run("git", "checkout", "--force", base)
+    # The lock of a monthly release is only in its files, because it has no commit.
+    if "uv.lock" in files:
         run("gh", "release", "download", last, "--pattern", "uv.lock", "--clobber")
     before = packages(Path("uv.lock").read_text("utf-8"))
     run("uv", "lock", *(f"--upgrade-package={name}" for name in NEWEST))
@@ -46,9 +52,10 @@ def main():
     needed = "yes" if after != before else "no"
     if needed == "yes":
         run("uv", "version", version, "--no-sync")
+        Path("base.txt").write_text(base, "utf-8")
     print(f"{last}: {before} -> {after}, new version needed: {needed}")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-        output.write(f"needed={needed}\nbase={last}\n")
+        output.write(f"needed={needed}\nbase={base}\n")
 
 
 if __name__ == "__main__":
