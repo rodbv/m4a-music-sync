@@ -93,14 +93,32 @@ class Updater(QObject):
         self.dialog.setAutoClose(False)
         self.dialog.setAutoReset(False)
         self.dialog.setMinimumDuration(0)
-        self.dialog.canceled.connect(self.downloader.cancel.set)
-        self.downloader.progress.connect(self.dialog.setValue)
+        self.dialog.canceled.connect(self.cancel)
+        self.downloader.progress.connect(self.on_progress)
         self.downloader.ready.connect(self.on_ready)
         self.downloader.failed.connect(self.on_failed)
+        self.dialog.show()
         self.downloader.start()
 
+    def on_progress(self, percent):
+        # A late signal must not show a dialog that was closed.
+        if self.dialog:
+            self.dialog.setValue(percent)
+
+    def cancel(self):
+        self.downloader.cancel.set()
+        self.close_dialog()
+
+    def close_dialog(self):
+        dialog, self.dialog = self.dialog, None
+        if dialog:
+            dialog.hide()
+            dialog.deleteLater()
+
     def on_ready(self):
-        self.dialog.reset()
+        if self.downloader.cancel.is_set():
+            return
+        self.close_dialog()
         self.window.show_notice("O app vai fechar, atualizar e abrir de novo")
         # The user can connect the player during the download, and that copy must finish first.
         self.wait_for_idle(self.close_and_install)
@@ -110,7 +128,7 @@ class Updater(QObject):
             self.installer = self.file
 
     def on_failed(self):
-        self.dialog.reset()
+        self.close_dialog()
         self.window.show_notice("Não consegui baixar a atualização. Abra o app de novo para tentar")
 
     def close(self):

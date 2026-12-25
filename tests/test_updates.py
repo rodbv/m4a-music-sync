@@ -86,10 +86,16 @@ def finish(updater):
         QApplication.processEvents()
 
 
+def download_with_progress(update, file, report, cancelled):
+    for percent in range(0, 101, 25):
+        report(percent / 100)
+    return True
+
+
 @pytest.fixture
 def updater(window, monkeypatch):
     monkeypatch.setattr(updates, "can_install", lambda: True)
-    monkeypatch.setattr(updates, "download_update", lambda *_, **__: True)
+    monkeypatch.setattr(updates, "download_update", download_with_progress)
     window.updater.update = UPDATE
     return window.updater
 
@@ -105,6 +111,23 @@ def test_update_waits_for_the_end_of_a_copy_before_it_closes_the_window(updater,
     assert updater.installer == updater.file
 
 
+def test_dialog_closes_after_the_download(updater, window):
+    window.show()
+    updater.accept()
+    assert QApplication.activeModalWidget()
+    finish(updater)
+    assert not QApplication.activeModalWidget()
+
+
+def test_cancel_closes_the_dialog_and_installs_nothing(updater, window):
+    window.show()
+    updater.accept()
+    updater.dialog.canceled.emit()
+    finish(updater)
+    assert not QApplication.activeModalWidget()
+    assert not updater.when_idle.isActive()
+
+
 def test_failed_download_keeps_the_app_open(updater, window, monkeypatch):
     def fail(*_, **__):
         raise UpdateFailed("offline")
@@ -113,6 +136,7 @@ def test_failed_download_keeps_the_app_open(updater, window, monkeypatch):
     updater.accept()
     finish(updater)
     assert "Não consegui baixar a atualização" in window.view.notice
+    assert not QApplication.activeModalWidget()
     assert updater.installer is None
     assert not updater.when_idle.isActive()
 

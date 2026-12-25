@@ -57,8 +57,18 @@ jobs:
       - name: Update it as the app does, and check that it opens again
         timeout-minutes: 5
         run: |
+          $folder = "$env:LOCALAPPDATA\Programs\m4a-music-sync"
+          $old = Start-Process "$folder\m4a-music-sync.exe" -PassThru
+          Start-Sleep 5
           $setup = Get-ChildItem dist\*-setup.exe
           Start-Process $setup -ArgumentList "/SILENT", "/SUPPRESSMSGBOXES", "/RELAUNCH=1"
+          Start-Sleep 5
+          if ($old.HasExited) { throw "The installer did not wait for the open app" }
+          if (-not (Test-Path "$folder\_internal\tools\deno.exe")) {
+            throw "The installer removed the files of the open app"
+          }
+          Stop-Process $old
+          $old.WaitForExit()
           foreach ($second in 1..120) {
             Start-Sleep 1
             $app = Get-Process m4a-music-sync -ErrorAction SilentlyContinue

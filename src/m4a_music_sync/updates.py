@@ -69,7 +69,7 @@ def download_update(update, file, report, cancelled, open_url=urllib.request.url
     """Save the installer in `file`. Return False if the user cancelled."""
     digest, done = hashlib.sha256(), 0
     try:
-        with open_url(update.url, timeout=30) as response, open(file, "wb") as target:
+        with open_url(update.url, timeout=15) as response, open(file, "wb") as target:
             size = int(response.headers.get("Content-Length") or 0)
             while part := response.read(256 * 1024):
                 if cancelled():
