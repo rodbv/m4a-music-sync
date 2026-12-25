@@ -50,6 +50,24 @@ jobs:
           $check = Start-Process "$app\m4a-music-sync.exe" "--self-check check.txt" -Wait -PassThru
           Get-Content check.txt
           if ($check.ExitCode) { throw "The installed program does not work" }
+          $line = "version ${{ steps.version.outputs.version }}"
+          if ((Get-Content check.txt) -notcontains $line) {
+            throw "The program does not know its version"
+          }
+      - name: Update it as the app does, and check that it opens again
+        timeout-minutes: 5
+        run: |
+          $setup = Get-ChildItem dist\*-setup.exe
+          Start-Process $setup -ArgumentList "/SILENT", "/SUPPRESSMSGBOXES", "/RELAUNCH=1"
+          foreach ($second in 1..120) {
+            Start-Sleep 1
+            $app = Get-Process m4a-music-sync -ErrorAction SilentlyContinue
+            if ($app) { break }
+          }
+          if (-not $app) { throw "The app did not open after the update" }
+          Start-Sleep 5
+          if ($app.HasExited) { throw "The app closed after the update" }
+          Stop-Process $app
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: installer

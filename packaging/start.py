@@ -22,7 +22,10 @@ def self_check(report, link=None):
     from PySide6.QtWidgets import QApplication
 
     from m4a_music_sync.settings import Settings
+    from m4a_music_sync.updates import current_version
     from m4a_music_sync.window.skins import SKINS
+
+    report.write(f"version {current_version()}\n")
 
     for tool in ("ffmpeg", "deno"):
         found = shutil.which(tool)

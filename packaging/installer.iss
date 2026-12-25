@@ -45,3 +45,11 @@ Name: "{autodesktop}\m4a-music-sync"; Filename: "{app}\m4a-music-sync.exe"; Task
 
 [Run]
 Filename: "{app}\m4a-music-sync.exe"; Description: "{cm:LaunchProgram,m4a-music-sync}"; Flags: nowait postinstall skipifsilent
+; An update from the app asks nothing, so the app must open again by itself.
+Filename: "{app}\m4a-music-sync.exe"; Flags: nowait; Check: MustRelaunch
+
+[Code]
+function MustRelaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
