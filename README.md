@@ -19,16 +19,31 @@ The first run creates `settings.json` in `~/.config/m4a-music-sync` on Linux and
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `music_folder` | `~/Music` | where the songs are saved |
+| `music_folder` | `~/Music` | where the songs are saved on the PC |
+| `player_folder` | empty | songs folder on the player, for example `E:\Music` |
+| `player_label` | empty | label of the player's drive on Windows, where the letter can change |
 | `playlist` | empty | the playlist that Enter downloads |
 | `existing_folders` | empty | more folders with songs to skip, with the same `Artist/Album` layout |
 | `browser` | empty | browser whose YouTube login is used, for example `firefox` |
 
-To change the music folder:
+The first run asks for both folders and stores them. To choose them again:
 
 ```
-uv run m4a-music-sync --set-music-folder "D:\Musicas"
+uv run m4a-music-sync --choose-folders
 ```
+
+## Copy to the player
+
+New songs are copied when the player is connected. If it is not connected, they wait for the next
+run. A song already on the player is not copied again, and nothing is deleted from the player.
+
+## Ideas
+
+- Search by song name, and accept Spotify links as the source of names.
+- Recognize a repeated song when one source writes the artist in Japanese and the other in Latin
+  letters. Today it is downloaded again.
+- Find a better version of a song: first the right version, then an official channel, then the
+  bitrate.
 
 ## Development
 

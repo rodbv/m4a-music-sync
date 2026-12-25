@@ -1,6 +1,6 @@
 import pytest
 
-from m4a_music_sync.naming import file_name, key, song_key, title_case
+from m4a_music_sync.naming import file_name, key, song_keys, title_case
 
 
 @pytest.mark.parametrize(
@@ -35,5 +35,11 @@ def test_remaster_is_the_same_song_and_live_is_not():
     assert key("Hells Bells (Live)") != key("Hells Bells")
 
 
-def test_song_key_from_a_file_name_equals_the_key_from_the_tags():
-    assert song_key("AC_DC", "Who Made Who_") == song_key("AC/DC", "Who made who?")
+def test_song_keys_from_a_file_name_equal_the_keys_from_the_tags():
+    assert song_keys("AC_DC", "Who Made Who_") == song_keys("AC/DC", "Who made who?")
+
+
+def test_one_artist_in_common_is_enough_to_be_the_same_song():
+    on_player = song_keys("Karen Aoki, ハセガワダイスケ", "Great Days")
+    assert on_player & song_keys("Karen Aoki / Daisuke Hasegawa", "Great Days")
+    assert not on_player & song_keys("Daisuke Hasegawa", "Great Days")

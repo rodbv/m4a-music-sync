@@ -23,6 +23,8 @@ SAME_RECORDING = re.compile(
     r"|-\s[^-]*\bremaster(?:ed)?\b.*$)",
     re.IGNORECASE,
 )
+# Spaces are required, so AC/DC (AC_DC in a file name) stays one artist.
+ARTIST_SEPARATOR = re.compile(r",\s+|\s+[/_&]\s+|\s+(?:feat|ft)\.?\s+", re.IGNORECASE)
 
 
 def _latin_letters(text):
@@ -82,5 +84,7 @@ def key(text):
     return "".join(ch for ch in text if ch.isalnum())
 
 
-def song_key(artist, title):
-    return key(artist), key(title)
+def song_keys(artist, title):
+    """One (artist, title) key per artist, because sources disagree on the list of artists."""
+    artists = [artist, *ARTIST_SEPARATOR.split(artist)]
+    return {(key(name), key(title)) for name in artists if key(name)}

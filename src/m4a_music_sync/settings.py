@@ -6,6 +6,8 @@ import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+DEFAULT_MUSIC_FOLDER = "~/Music"
+
 
 def settings_folder():
     if sys.platform == "win32":
@@ -17,7 +19,11 @@ def settings_folder():
 
 @dataclass
 class Settings:
-    music_folder: str = "~/Music"
+    # Empty until the user chooses. DEFAULT_MUSIC_FOLDER applies meanwhile.
+    music_folder: str = ""
+    player_folder: str = ""
+    # Label of the player's drive. Windows can change the drive letter.
+    player_label: str = ""
     playlist: str = ""
     # More folders with songs that must not be downloaded again.
     existing_folders: list[str] = field(default_factory=list)
@@ -26,7 +32,7 @@ class Settings:
 
     @property
     def music_path(self):
-        return Path(self.music_folder).expanduser()
+        return Path(self.music_folder or DEFAULT_MUSIC_FOLDER).expanduser()
 
     @property
     def owned_paths(self):

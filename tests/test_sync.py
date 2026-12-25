@@ -7,13 +7,13 @@ from m4a_music_sync.youtube import DownloadFailed, YouTubeBlocked
 
 class FakeYouTube:
     def __init__(self, videos):
-        self.videos = videos
+        self.by_id = videos
 
-    def video_ids(self, url):
-        return list(self.videos)
+    def videos(self, url):
+        return [{"id": video_id} for video_id in self.by_id]
 
     def info(self, video_id):
-        value = self.videos[video_id]
+        value = self.by_id[video_id]
         if isinstance(value, Exception):
             raise value
         return {"title": value, "channel": "Coda - Topic"}
@@ -28,8 +28,9 @@ def add_file(folder, path):
 @pytest.fixture
 def run(tmp_path):
     def _run(videos, known=()):
-        def save(youtube, video_id, song, music):
+        def save(youtube, video_id, song, music, on_fraction):
             add_file(music, song.path)
+            return song
 
         return sync(
             "url",
@@ -37,7 +38,6 @@ def run(tmp_path):
             tmp_path / "Music",
             VideoHistory(tmp_path / "history.json"),
             set(known),
-            say=lambda _: None,
             improve=lambda song: song,
             save=save,
         )

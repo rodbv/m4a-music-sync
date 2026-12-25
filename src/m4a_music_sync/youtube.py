@@ -1,7 +1,8 @@
 """Everything that talks to YouTube, through yt-dlp."""
 
+import re
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import yt_dlp
 
@@ -27,12 +28,17 @@ def is_link(text):
     return url.scheme in ("http", "https") and url.hostname in HOSTS
 
 
+def video_id_in(link):
+    """The id of a link to one video, or None. The playlist part of the link is ignored."""
+    url = urlparse(link)
+    video_id = url.path[1:] if url.hostname == "youtu.be" else parse_qs(url.query).get("v", [""])[0]
+    return video_id if re.fullmatch(r"[\w-]{11}", video_id) else None
+
+
 class YouTube:
     def __init__(self, browser=None):
         self.options = {
             "format": "bestaudio[ext=m4a]",
-            # A link to a video opened from a playlist means that one video.
-            "noplaylist": True,
             "logger": _Silent(),
             "noprogress": True,
             "js_runtimes": {"deno": {}, "node": {}},
@@ -49,19 +55,27 @@ class YouTube:
             kind = YouTubeBlocked if "not a bot" in str(error) else DownloadFailed
             raise kind(str(error)) from error
 
-    def video_ids(self, url):
+    def videos(self, url):
+        """The videos of a link, with the id and what YouTube lists about them."""
+        if video_id := video_id_in(url):
+            return [{"id": video_id}]
         info = self._extract(url, extract_flat="in_playlist")
-        if "entries" in info:
-            return [entry["id"] for entry in info["entries"]]
-        return [info["id"]]
+        return list(info["entries"]) if "entries" in info else [info]
 
     def info(self, video_id):
         return self._extract(f"https://www.youtube.com/watch?v={video_id}")
 
-    def download(self, video_id, folder):
+    def download(self, video_id, folder, on_fraction):
+        def hook(status):
+            size = status.get("total_bytes") or status.get("total_bytes_estimate")
+            if status["status"] == "downloading" and size:
+                # The last part (1) is for the caller, when the file is complete.
+                on_fraction(min(status.get("downloaded_bytes", 0) / size, 0.99))
+
         self._extract(
             f"https://www.youtube.com/watch?v={video_id}",
             download=True,
+            progress_hooks=[hook],
             outtmpl=str(Path(folder) / "audio.%(ext)s"),
         )
         return Path(folder) / "audio.m4a"

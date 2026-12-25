@@ -4,15 +4,16 @@ import json
 import re
 from pathlib import Path
 
-from m4a_music_sync.naming import song_key
+from m4a_music_sync.naming import song_keys
+
+
+def keys_of(path):
+    """Song keys of an Artist/Album/NN - Title.m4a file."""
+    return song_keys(path.parent.parent.name, re.sub(r"^\d+ - ", "", path.stem))
 
 
 def songs_in(folder):
-    """Song keys of every Artist/Album/NN - Title.m4a file in a folder."""
-    return {
-        song_key(path.parent.parent.name, re.sub(r"^\d+ - ", "", path.stem))
-        for path in Path(folder).glob("*/*/*.m4a")
-    }
+    return set().union(*map(keys_of, Path(folder).glob("*/*/*.m4a")))
 
 
 def next_track_number(album_folder):
