@@ -22,6 +22,29 @@ def file_name(track):
     return name if name and not name.startswith("00 - ") else f"{track.title}.m4a"
 
 
+def fit_m2(area):
+    """The largest player that fits in the area, in its center."""
+    height = min(area.height(), area.width() / WIDTH_TO_HEIGHT)
+    body = QRectF(0, 0, height * WIDTH_TO_HEIGHT, height)
+    body.moveCenter(area.center())
+    return body
+
+
+def paint_song_on_m2(p, skin, body, outline):
+    """Draw the player with the large song of the view model on its screen."""
+    track, tracks = skin.view.hero, skin.view.tracks
+    paint_m2(
+        p,
+        body,
+        outline,
+        track,
+        cover=lambda size: skin.covers.get(track, size),
+        position=tracks.index(track) + 1 if track else 0,
+        count=len(tracks),
+        seconds=skin.view.clock,
+    )
+
+
 def paint_m2(p, body, outline, track, cover, position, count, seconds):
     """Draw the player in `body`. `cover` receives a size and returns the picture."""
     x, y, w, h = body.x(), body.y(), body.width(), body.height()

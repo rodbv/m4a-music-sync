@@ -4,7 +4,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QPen
 
 from m4a_music_sync.window.skins.base import CENTER, Black, Normal, Skin, font, text, text_in
-from m4a_music_sync.window.skins.m2 import WIDTH_TO_HEIGHT, paint_m2
+from m4a_music_sync.window.skins.m2 import fit_m2, paint_song_on_m2
 from m4a_music_sync.window.view_model import STAGES
 
 CYAN, ORANGE, GREEN, RED, LINE = "#3df2ff", "#ffa630", "#6dff7a", "#ff4d5e", "#1d4454"
@@ -67,20 +67,8 @@ class Game(Skin):
         color = {"idle": CYAN, "busy": RED, "ok": GREEN}[mood]
         blink = mood == "busy" and int(self.view.clock * 3) % 2
         self.box(p, area, "", "#5a1a22" if blink else color)
-        height = min(area.height() - 90, (area.width() - 40) / WIDTH_TO_HEIGHT)
-        width = height * WIDTH_TO_HEIGHT
-        body = QRectF(area.center().x() - width / 2, area.y() + 14, width, height)
-        track, tracks = self.view.hero, self.view.tracks
-        paint_m2(
-            p,
-            body,
-            color,
-            track,
-            cover=lambda size: self.covers.get(track, size),
-            position=tracks.index(track) + 1 if track else 0,
-            count=len(tracks),
-            seconds=self.view.clock,
-        )
+        body = fit_m2(area.adjusted(20, 14, -20, -76))
+        paint_song_on_m2(p, self, body, color)
         label = QRectF(area.x() + 8, body.bottom() + 6, area.width() - 16, 28)
         text_in(p, label, CENTER, title, mono(19), color)
         p.setFont(mono(12, Normal))

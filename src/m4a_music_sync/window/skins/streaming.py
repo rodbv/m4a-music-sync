@@ -13,6 +13,7 @@ from m4a_music_sync.window.skins.base import (
     text,
     text_in,
 )
+from m4a_music_sync.window.skins.m2 import fit_m2, paint_song_on_m2
 from m4a_music_sync.window.view_model import STAGES
 
 PURPLE, LIME, DARK = "#8b5cff", "#c6ff4a", "#12121c"
@@ -53,6 +54,8 @@ class Streaming(Skin):
         text(p, 22, 60, "Minhas", font(34, Black), "white")
         text(p, 22, 100, "Músicas", font(34, Black), "white")
         self.paint_stages(p, w)
+        area = QRectF(22, 262, 206, h - 262 - 168)
+        paint_song_on_m2(p, self, fit_m2(area), "#3a3a52")
         self.paint_player(p, h)
 
     def paint_stages(self, p, w):

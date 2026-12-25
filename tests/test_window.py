@@ -12,7 +12,7 @@ from m4a_music_sync.settings import Settings
 from m4a_music_sync.song import Song
 from m4a_music_sync.sync import Result
 from m4a_music_sync.window.app import Window, load_fonts
-from m4a_music_sync.window.skins import SKINS
+from m4a_music_sync.window.skins import SKINS, m2
 from m4a_music_sync.window.view_model import ViewModel
 from m4a_music_sync.youtube import DownloadFailed
 
@@ -133,6 +133,17 @@ def test_every_skin_draws_every_song_state(window, skin):
         for y in range(0, picture.height(), 9)
     }
     assert len(colors) > 20
+
+
+@pytest.mark.parametrize("skin", SKINS)
+def test_every_skin_shows_the_song_on_the_player(window, skin, monkeypatch):
+    shown = []
+    monkeypatch.setattr(m2, "paint_m2", lambda p, body, outline, track, **_: shown.append(track))
+    window.view.update_song("0", SONG, "waiting")
+    window.use_skin(skin)
+    window.show()
+    window.grab()
+    assert window.view.tracks[0] in shown
 
 
 def test_click_shows_the_song_on_the_player_and_second_click_returns(window):

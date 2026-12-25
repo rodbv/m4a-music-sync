@@ -1,7 +1,5 @@
 """Yellow slabs, cut corners and warning stripes."""
 
-import math
-
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QLinearGradient, QPainterPath, QPen
 
@@ -18,6 +16,7 @@ from m4a_music_sync.window.skins.base import (
     text,
     text_in,
 )
+from m4a_music_sync.window.skins.m2 import fit_m2, paint_song_on_m2
 from m4a_music_sync.window.view_model import STAGES
 
 YELLOW, RED, CYAN, BLACK = "#fcee0a", "#ff003c", "#00f0ff", "#08080c"
@@ -71,17 +70,13 @@ class Cyberpunk(Skin):
                 f"QPushButton {{ background: #16161f; color: {CYAN}; font-size: 13px }}"
             )
 
-    @staticmethod
-    def hero_size(h):
-        return min(300, h - 410)
-
     def place(self, w, h):
         self.put(self.link, w - 660, 20, 324, 46)
         self.put(self.go, w - 328, 20, 96, 46)
         self.put(self.playlist, w - 224, 20, 200, 46)
         self.put(self.skins, w - 224, 88, 96, 26)
         self.put(self.options, w - 120, 88, 96, 26)
-        left = self.hero_size(h) + 70
+        left = 370
         self.put(self.scroll, left, 194, w - left - 14, h - 194 - 90)
 
     def paint(self, p, w, h):
@@ -97,8 +92,7 @@ class Cyberpunk(Skin):
         for n in range(26):
             p.fillRect(QRectF(262 + n * 5, 78, 1 + n * 7 % 4, 16), QColor(BLACK))
         self.paint_stages(p, w)
-        if self.view.hero:
-            self.paint_hero(p, self.view.hero, self.hero_size(h))
+        self.paint_m2(p, h)
         self.paint_player(p, w, h)
         p.setPen(QPen(QColor(0, 0, 0, 45), 1))
         for y in range(104, h, 4):
@@ -130,31 +124,17 @@ class Cyberpunk(Skin):
                 text_in(p, label, RIGHT, value, mono(16), front)
                 p.restore()
 
-    def paint_hero(self, p, track, size):
-        x, y, clock = 34, 198, self.view.clock
-        frame = cut(x, y, size, size, 30)
-        p.save()
-        clip_to(p, frame)
-        p.drawPixmap(x, y, self.covers.get(track, size))
-        p.restore()
-        p.setPen(QPen(QColor(YELLOW), 3))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawPolygon(frame)
-        p.setPen(QPen(QColor(CYAN), 2))
-        p.drawPolyline(polygon((x - 10, y + 60), (x - 10, y + 22), (x + 22, y - 10)))
-        p.fillRect(QRectF(x + size - 96, y - 2, 96, 22), QColor(RED))
-        number = self.view.tracks.index(track) + 1
-        text(p, x + size - 88, y + 14, f"TRK_{number:03d}", mono(13), "white")
-
-        below, title = y + size + 40, track.title.upper()
-        big = font(28, Black, True)
-        for move, color in ((-2, CYAN), (2, RED), (0, YELLOW)):
-            text(p, x + move, below, title, big, color, size)
-        text(p, x, below + 25, track.artist.upper(), mono(15), "white", size)
-        for n in range(40):
-            wave = abs(math.sin(clock * (3 + n % 5) + n * 1.7)) if self.view.running else 0.1
-            bar = QRectF(x + n * size / 40, below + 76 - 34 * wave, 4, 4 + 34 * wave)
-            p.fillRect(bar, QColor(CYAN if n % 9 else RED))
+    def paint_m2(self, p, h):
+        area = QRectF(34, 192, 300, h - 192 - 92)
+        body = fit_m2(area)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(YELLOW))
+        p.drawPolygon(slanted(44, area.y() + 60, 230, area.height() - 120, 50))
+        for move, color in ((-3, CYAN), (3, RED)):
+            p.setBrush(QColor(color))
+            p.drawRoundedRect(body.translated(move, 0), 9, 9)
+        p.drawPolygon(slanted(24, area.y() + 90, 14, area.height() - 180, 40))
+        paint_song_on_m2(p, self, body, BLACK)
 
     def paint_player(self, p, w, h):
         title, info, mood = self.view.player
