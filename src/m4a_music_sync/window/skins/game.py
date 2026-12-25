@@ -40,6 +40,7 @@ class Game(Skin):
         self.put(self.skins, w - 196, 22, 80, 46)
         self.put(self.options, w - 106, 22, 82, 46)
         self.put(self.message, 26, 67, w - 50, 21)
+        self.put(self.eject_button, 94, h - 186, 150, 32)
         self.put(self.scroll, 342, 124, w - 342 - 28, h - 124 - 148)
 
     def paint(self, p, w, h):
@@ -69,7 +70,7 @@ class Game(Skin):
         color = {"idle": CYAN, "busy": RED, "ok": GREEN}[mood]
         blink = mood == "busy" and int(self.view.clock * 3) % 2
         self.box(p, area, "", "#5a1a22" if blink else color)
-        body = fit_m2(area.adjusted(20, 14, -20, -76))
+        body = fit_m2(area.adjusted(20, 14, -20, -114))
         paint_song_on_m2(p, self, body, color)
         label = QRectF(area.x() + 8, body.bottom() + 6, area.width() - 16, 28)
         text_in(p, label, CENTER, title, mono(19), color)

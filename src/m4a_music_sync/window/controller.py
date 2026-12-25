@@ -7,6 +7,7 @@ import threading
 from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
 from m4a_music_sync.links import video_link
+from m4a_music_sync.window.eject import EjectFailed, eject
 from m4a_music_sync.youtube import DownloadFailed
 
 PREPARING = "Preparando..."
@@ -20,18 +21,24 @@ class Worker(QThread):
     copy_finished = Signal()
     summary = Signal(object)
     found = Signal(object)
+    ejected = Signal()
     error = Signal(str)
 
-    def __init__(self, session, link=None, words=None):
+    def __init__(self, session, link=None, words=None, player_to_eject=None):
         """With words, only search. Without words or a link, only copy the waiting songs."""
         super().__init__()
         self.session, self.link, self.words = session, link, words
+        self.player_to_eject = player_to_eject
         self.cancel = threading.Event()
         self.keep_for_later = threading.Event()  # Set when the window closes.
         self.copying = False
 
     def run(self):
         try:
+            if self.player_to_eject:
+                eject(self.player_to_eject)
+                self.ejected.emit()
+                return
             if self.words:
                 self.found.emit(self.session.search(self.words))
                 return
@@ -44,6 +51,8 @@ class Worker(QThread):
                 if self.words
                 else "Não consegui abrir esse link. Ele existe e não é privado?"
             )
+        except EjectFailed:
+            self.error.emit("Não consegui ejetar. Feche os programas que usam o player")
         except (OSError, subprocess.SubprocessError) as error:
             self.error.emit(f"Parou por um erro: {error}")
 
@@ -129,6 +138,12 @@ class Controller(QObject):
     def start_next(self):
         self.start(video_link(self.queue.pop(0)), keep_songs=True)
 
+    def eject(self):
+        player = self.session.player()
+        if player and not self.view.running:
+            self.view.ejecting = True
+            self.run(Worker(self.session, player_to_eject=player), "Ejetando...")
+
     def run(self, worker, notice=""):
         self.view.notice = notice
         self.view.running = True
@@ -141,13 +156,14 @@ class Controller(QObject):
         worker.copy_finished.connect(self.on_copy_finished)
         worker.summary.connect(self.on_summary)
         worker.found.connect(self.on_found)
+        worker.ejected.connect(self.on_ejected)
         worker.error.connect(self.on_error)
         worker.finished.connect(self.on_finished)
         worker.start()
 
     def cancel(self):
         """Stop the downloads after the current song. The finished songs are still copied."""
-        if self.worker and self.view.running and not self.view.copying:
+        if self.view.running and not self.view.copying and not self.view.ejecting:
             self.worker.cancel.set()
             self.queue.clear()
             self.view.notice = "Parando depois desta música..."
@@ -207,13 +223,16 @@ class Controller(QObject):
         found = "Clique em uma música e aperte o play do player para ouvir"
         self.view.notice = found if songs else "Não achei essa música"
 
+    def on_ejected(self):
+        self.view.notice = "Pronto, pode tirar o cabo"
+
     def on_error(self, message):
         self.copy_error = message if self.view.copying else ""
         self.view.stop_copy()
         self.view.notice = message
 
     def on_finished(self):
-        self.view.running = False
+        self.view.running = self.view.ejecting = False
         self.view.settle(self.session.history, self.queue)
         if self.queue:
             self.start_next()

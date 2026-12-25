@@ -52,6 +52,7 @@ class ViewModel:
         self.running = False
         self.player_chosen = False
         self.player_connected = False
+        self.ejecting = False
         self.free_space = ""
         self.songs_waiting = 0
         self.sound = "stopped"  # Or "loading", "playing" and "paused".
@@ -142,6 +143,10 @@ class ViewModel:
         """The song to show large: the one the user clicked, the one that plays or is at work."""
         playing = self.sound_track if self.sound != "stopped" else None
         return self.selected or playing or self.current or (self.tracks[0] if self.tracks else None)
+
+    @property
+    def can_eject(self):
+        return self.player_connected and not self.running
 
     @property
     def connection(self):

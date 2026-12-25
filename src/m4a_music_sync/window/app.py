@@ -43,6 +43,7 @@ class Window(QStackedWidget):
             skin.stop.connect(self.controller.cancel)
             skin.control.connect(self.sound.use)
             skin.select.connect(self.view.select)
+            skin.eject.connect(self.controller.eject)
             skin.choose_skin.connect(self.show_skin_menu)
             skin.open_options.connect(lambda: self.open_options())
         self.use_skin(settings.skin if settings.skin in SKINS else next(iter(SKINS)))

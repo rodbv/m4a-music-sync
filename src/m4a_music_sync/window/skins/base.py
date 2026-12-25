@@ -123,6 +123,7 @@ class Skin(QWidget):
     stop = Signal()
     choose_skin = Signal(QWidget)
     open_options = Signal()
+    eject = Signal()
 
     def __init__(self, view, covers):
         super().__init__()
@@ -137,7 +138,10 @@ class Skin(QWidget):
         self.skins = QPushButton(self.case("Skins"), self)
         self.options = QPushButton(self.case("Opções"), self)
         self.message = QLabel(self)
-        for button in (self.go, self.playlist, self.skins, self.options):
+        self.eject_button = QPushButton(self.case("Ejetar"), self)
+        self.eject_button.setObjectName("eject")
+        self.eject_button.clicked.connect(self.eject)
+        for button in (self.go, self.playlist, self.skins, self.options, self.eject_button):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.link.returnPressed.connect(self.start_link)
         self.go.clicked.connect(self.start_or_stop)
@@ -182,7 +186,8 @@ class Skin(QWidget):
         action = "Baixar" if clean_link(self.link.text()) else "Buscar"
         self.go.setText(self.case("Parar" if self.view.running else action))
         self.message.setText(self.view.notice)
-        self.go.setEnabled(not self.view.copying)
+        self.go.setEnabled(not self.view.copying and not self.view.ejecting)
+        self.eject_button.setVisible(self.view.can_eject)
         self.playlist.setEnabled(not self.view.running)
         self.options.setEnabled(not self.view.running)
         self.songs.fit(self.scroll.width() - 12)

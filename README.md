@@ -44,7 +44,7 @@ only.
    to the next one, and the blue bar jumps to another point. A song that is not downloaded takes
    about 10 seconds to start.
 4. Press `Baixar` on the songs that you want. They wait in a queue.
-5. Wait for `PODE EJETAR`, then eject the player in the system.
+5. Wait for `PODE EJETAR`, press `Ejetar`, and take the cable out when the app says so.
 
 `Baixar playlist` downloads the new songs of the playlist chosen in `Opções`. The playlist must be
 public or unlisted. `Ctrl+T` or the `Skins` button changes the look at any time.
@@ -76,7 +76,6 @@ The app keeps `settings.json` in `~/.config/m4a-music-sync` on Linux and in
 
 ## Ideas
 
-- Eject the player from the window after the copy.
 - Add a listen button next to the `Baixar` button of each result.
 - Show and play the songs that are on the player when it is connected, and add new ones from there.
 - Edit the tags of a song in a form, opened with a pencil icon. Later, also change the cover.

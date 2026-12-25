@@ -77,6 +77,7 @@ class Cyberpunk(Skin):
         self.put(self.skins, w - 224, 88, 96, 26)
         self.put(self.options, w - 120, 88, 96, 26)
         self.put(self.message, w - 654, 86, 420, 30)
+        self.put(self.eject_button, 440, h - 56, 120, 40)
         left = 370
         self.put(self.scroll, left, 194, w - left - 14, h - 194 - 90)
 

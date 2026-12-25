@@ -15,6 +15,7 @@ from m4a_music_sync.song import Song
 from m4a_music_sync.sync import Result
 from m4a_music_sync.window.app import Window, load_fonts
 from m4a_music_sync.window.drives import Drive, is_removable
+from m4a_music_sync.window.eject import EjectFailed
 from m4a_music_sync.window.options import Options
 from m4a_music_sync.window.skins import SKINS, m2
 from m4a_music_sync.window.view_model import ViewModel
@@ -605,3 +606,38 @@ def test_with_two_drives_the_user_presses_the_button_of_the_player(window, monke
 
 def test_system_disk_is_not_a_usb_drive():
     assert not is_removable(Path.home().anchor)
+
+
+@pytest.mark.parametrize("skin", SKINS)
+def test_eject_button_ejects_and_says_to_take_the_cable_out(window, tmp_path, monkeypatch, skin):
+    def eject(player):
+        player.rename(tmp_path / "away")
+
+    monkeypatch.setattr("m4a_music_sync.window.controller.eject", eject)
+    window.use_skin(skin)
+    window.show()
+    QTest.mouseClick(window.currentWidget().eject_button, Qt.MouseButton.LeftButton)
+    wait(window)
+    window.currentWidget().refresh()
+    assert window.view.notice == "Pronto, pode tirar o cabo"
+    assert window.view.connection == ("DESCONECTADO", "off")
+    assert not window.currentWidget().eject_button.isVisible()
+
+
+def test_eject_failed_shows_a_message_and_the_player_stays_connected(window, monkeypatch):
+    def eject(player):
+        raise EjectFailed("busy")
+
+    monkeypatch.setattr("m4a_music_sync.window.controller.eject", eject)
+    window.controller.eject()
+    wait(window)
+    assert "Não consegui ejetar" in window.view.notice
+    assert window.view.can_eject
+
+
+def test_eject_button_is_hidden_during_the_work(window):
+    window.show()
+    window.view.running = True
+    window.currentWidget().refresh()
+    assert not window.currentWidget().eject_button.isVisible()
+    window.view.running = False

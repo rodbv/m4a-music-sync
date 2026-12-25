@@ -54,6 +54,7 @@ class Manga(Skin):
         self.put(self.skins, w - 210, 198, 88, 36)
         self.put(self.options, w - 114, 198, 90, 36)
         self.put(self.message, w - 636, 68, 420, 22)
+        self.put(self.eject_button, 450, h - 58, 120, 44)
         left = 450
         self.put(self.scroll, left, 244, w - left - 14, h - 244 - 88)
 
