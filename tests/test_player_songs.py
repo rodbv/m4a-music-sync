@@ -19,6 +19,7 @@ from m4a_music_sync.song import Song
 from m4a_music_sync.states import SearchIn, SoundState
 from m4a_music_sync.tagging import read_names, read_song
 from m4a_music_sync.window.editor import Editor
+from m4a_music_sync.window.view_model import DELETED
 
 FILES = (
     "Rush/Moving Pictures/Rush - Limelight.m4a",
@@ -511,7 +512,7 @@ def test_names_of_another_song_are_refused(full, wrong, tmp_path):
     taken = Song("Rush", "Limelight", "Moving Pictures")
     full.controller.edit(wrong, taken)
     settle(full)
-    assert full.view.notice == "Você já tem Rush - Limelight no player"
+    assert full.view.notice == "Você já tem uma música com esse nome no player"
     assert (tmp_path / "player" / wrong.path).exists()
     assert (tmp_path / "player" / taken.path).read_text() == "audio"
     assert full.view.player[0] == "PLAYER CONECTADO"
@@ -612,3 +613,51 @@ def test_editor_needs_a_title_and_an_artist(app):
     editor.accept()
     assert editor.result() == 0
     assert editor.problem.text() == "A música precisa de nome e artista"
+
+
+def test_deleted_song_leaves_the_player_and_can_return(full, tmp_path):
+    add(full, "Treino", "Sorry")
+    add(full, "Treino", "Limelight")
+    settle(full)
+    file = tmp_path / "player" / FILES[2]
+    full.controller.delete(next(t for t in full.view.shown if t.title == "Sorry"))
+    settle(full)
+    settle(full)
+    assert "Sorry" not in titles(full)
+    assert not file.parent.parent.exists()
+    assert len(full.view.playlists["Treino"]) == 1
+    full.view.open_player_playlist(DELETED)
+    assert titles(full) == ["Sorry"]
+    skin = full.currentWidget()
+    full.show()
+    skin.refresh()
+    assert skin.playlist.text().upper() == "APAGADAS ↓"
+    button = skin.download_button(skin.songs.area(0)).center().toPoint()
+    QTest.mouseClick(skin.songs, Qt.MouseButton.LeftButton, pos=button)
+    settle(full)
+    settle(full)
+    assert file.read_text() == "audio"
+    assert (titles(full), full.view.player_hint) == ([], "Nada aqui")
+    full.view.open_player_playlist("")
+    assert "Sorry" in titles(full)
+
+
+def test_failed_copy_to_the_pc_keeps_the_song_on_the_player(full, tmp_path, monkeypatch):
+    def broken(_):
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr("os.fsync", broken)
+    full.controller.delete(full.view.shown[0])
+    settle(full)
+    assert (tmp_path / "player" / FILES[2]).exists()
+    assert "No space" in full.view.notice
+
+
+@pytest.mark.parametrize("answer", [True, False])
+def test_delete_button_of_the_editor_asks_first(full, monkeypatch, answer):
+    deleted = []
+    monkeypatch.setattr(Editor, "exec", lambda editor: editor.choose_delete() or 1)
+    monkeypatch.setattr(full, "ask", lambda *_: answer)
+    monkeypatch.setattr(full.controller, "delete", lambda track: deleted.append(track.title))
+    full.edit_song(full.view.shown[0])
+    assert deleted == (["Sorry"] if answer else [])

@@ -1,4 +1,4 @@
-"""Correct the names and the cover of a song that the user already has."""
+"""Correct a song that the user already has, take it out of the player, or put it back."""
 
 import os
 import shutil
@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from m4a_music_sync.player import copy_file
-from m4a_music_sync.playlists import rename_in_playlists
+from m4a_music_sync.playlists import remove_from_playlists, rename_in_playlists
 from m4a_music_sync.tagging import make_cover, read_song, write_tagged
 
 
@@ -35,15 +35,39 @@ def edit_song(folder, path, song, backups):
             shutil.copyfile(original, backup)
         if same_file:
             old.rename(new)  # FAT keeps the old capital letters without this.
-        for _ in copy_file(tagged, new):
-            pass
+        _copy(tagged, new)
     if not same_file:
         rename_in_playlists(folder, path, song.path, song.title, Path(backups))
-        old.unlink()
-        remove_empty_folders(old.parent, folder)
+        _remove(folder, path)
+    return song.path
+
+
+def delete_song(folder, path, deleted, backups):
+    """Move a song from the player to `deleted`, a folder on the PC."""
+    folder = Path(folder)
+    _copy(folder / path, Path(deleted) / path)
+    remove_from_playlists(folder, path, backups)
+    _remove(folder, path)
+
+
+def restore_song(folder, path, deleted):
+    """Move a song from `deleted` to the player again."""
+    if (Path(folder) / path).exists():
+        raise SongExists(path)
+    _copy(Path(deleted) / path, Path(folder) / path)
+    _remove(Path(deleted), path)
+
+
+def _copy(source, destination):
+    for _ in copy_file(source, destination):
+        pass
+
+
+def _remove(folder, path):
+    (folder / path).unlink()
+    remove_empty_folders((folder / path).parent, folder)
     if hasattr(os, "sync"):
         os.sync()
-    return song.path
 
 
 def remove_empty_folders(folder, top):

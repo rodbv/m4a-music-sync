@@ -8,7 +8,7 @@ from m4a_music_sync.drives import Mounter, free_space
 from m4a_music_sync.playlists import change_playlist, delete_playlist
 from m4a_music_sync.states import SearchIn, Stage, State
 from m4a_music_sync.window.workers import (
-    EditWorker,
+    ChangeWorker,
     EjectWorker,
     ListWorker,
     PlaylistWorker,
@@ -88,10 +88,11 @@ class Controller(QObject):
         if self.list_again:
             self.list_songs()
 
-    def on_listed(self, player, files, playlists):
+    def on_listed(self, player, files, playlists, deleted):
         if player == self.listed_player:
             if not self.writer:  # Otherwise the view is newer than the files.
                 self.view.playlists = playlists
+            self.view.show_deleted_songs(self.session.deleted_songs, deleted)
             self.view.show_player_songs(player, files)
 
     def change_playlist(self, name, track):
@@ -107,20 +108,45 @@ class Controller(QObject):
 
     def edit(self, track, song):
         """Correct the names and the cover of a song of the player."""
-        player = self.session.player()
-        if player and not self.view.running and not self.writer:
-            self.set_problem("")
-            self.view.notice = f"Salvando {song.title}..."
-            self.view.copying = self.view.saving = True
-            worker = EditWorker(self.session, player, track.path, song)
-            worker.saved.connect(self.on_saved)
-            self.edited_file = track.file
-            self.run(worker)
+        self.change_song(
+            track,
+            lambda player: self.session.edit_song(player, track.path, song),
+            "Música corrigida",
+            wanted=song.path,
+        )
 
-    def on_saved(self, path):
-        self.view.notice = "Música corrigida"
-        self.view.forget_song(self.edited_file)
-        self.view.wanted = path
+    def delete(self, track):
+        self.change_song(
+            track,
+            lambda player: self.session.delete_song(player, track.path),
+            f"{track.title} saiu do player e está em Apagadas",
+        )
+
+    def restore(self, track):
+        self.change_song(
+            track,
+            lambda player: self.session.restore_song(player, track.path),
+            f"{track.title} voltou para o player",
+        )
+
+    def change_song(self, track, change, notice, wanted=""):
+        """Do a change that must not stop, and list the songs again. `wanted` is then selected."""
+        player = self.session.player()
+        if not player or self.view.running or self.writer:
+            self.view.notice = "Espere um pouco e tente de novo"
+            return
+        self.set_problem("")
+        self.view.notice = f"{track.title}: salvando..."
+        self.view.copying = self.view.saving = True
+        self.done_notice, self.changed_file, self.wanted = notice, track.file, wanted
+        worker = ChangeWorker(self.session, lambda: change(player))
+        worker.changed.connect(self.on_song_changed)
+        self.run(worker)
+
+    def on_song_changed(self):
+        self.view.notice = self.done_notice
+        self.view.forget_song(self.changed_file)
+        self.view.wanted = self.wanted
 
     def delete_playlist(self, name):
         player = self.session.player()

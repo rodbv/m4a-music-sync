@@ -18,6 +18,7 @@ STATES = {
     State.COPYING: "copiando",
     State.ON_PLAYER: "no player",
     State.STORED: "tocar",
+    State.DELETED: "devolver",
 }
 ORDERS = {
     Order.RELEVANCE: "Relevantes",
@@ -30,6 +31,7 @@ SEARCHES = {
     SearchIn.PLAYLISTS: "Playlists",
     SearchIn.PLAYER: "No player",
 }
+DELETED = "/deleted"  # Shown as a playlist. No real playlist can have a / in its name.
 AT_WORK = {State.DOWNLOADING, State.PROCESSING, State.COPYING}
 UNFINISHED = {State.WAITING, State.DOWNLOADING, State.PROCESSING}
 
@@ -77,7 +79,8 @@ class ViewModel:
         self.free_space = ""
         self.player_songs = None  # Of the connected player, None until the list is ready.
         self.playlists = {}  # Ids of the songs of each playlist of the player, by its name.
-        self.playlist = ""  # The one in the list. Empty for all the songs.
+        self.playlist = ""  # The one in the list, or DELETED. Empty for all the songs.
+        self.deleted_songs = []
         self.player_filter = ""
         self.shuffle = False  # The order of the songs that play from the player.
         self.filtered_songs = []  # The songs of the player that have the words of the filter.
@@ -176,20 +179,25 @@ class ViewModel:
         """The songs of the list in the window."""
         return self.filtered_songs if self.shows_player else self.tracks
 
-    def show_player_songs(self, folder, files):
+    def tracks_of(self, folder, files, state):
         """A song that was in the list before keeps its track, with what the app read from it."""
-        songs = []
         for file in files:
-            path = file.relative_to(folder)
             if str(file) not in self._player_tracks:
+                path = file.relative_to(folder)
                 artist, title = names_on_player(path)
                 self._player_tracks[str(file)] = Track(
-                    title, artist, path=path.as_posix(), file=str(file), state=State.STORED
+                    title, artist, path=path.as_posix(), file=str(file), state=state
                 )
-            songs.append(self._player_tracks[str(file)])
-        if self.playlist not in self.playlists:
+        songs = [self._player_tracks[str(file)] for file in files]
+        return sorted(songs, key=lambda song: (plain(song.artist), plain(song.title)))
+
+    def show_deleted_songs(self, folder, files):
+        self.deleted_songs = self.tracks_of(folder, files, State.DELETED)
+
+    def show_player_songs(self, folder, files):
+        songs = self.player_songs = self.tracks_of(folder, files, State.STORED)
+        if self.playlist not in (*self.playlists, DELETED):
             self.playlist = ""
-        self.player_songs = sorted(songs, key=lambda song: (plain(song.artist), plain(song.title)))
         self.filter_player(self.player_filter)
         if self.wanted:
             path, self.wanted = song_id(self.wanted), ""
@@ -220,6 +228,8 @@ class ViewModel:
     def songs_of(self, playlist):
         """The songs of a playlist in its order, or all the songs."""
         songs = self.player_songs or []
+        if playlist == DELETED:
+            return self.deleted_songs
         if not playlist:
             return songs
         by_id = {song_id(song.path): song for song in songs}
@@ -257,7 +267,7 @@ class ViewModel:
         if not self.player_songs:
             return "O player está vazio"
         if self.playlist and not self.songs_of(self.playlist):
-            return "Essa playlist está vazia"
+            return "Nada aqui" if self.playlist == DELETED else "Essa playlist está vazia"
         return "Nenhuma música com esse nome"
 
     def label(self, track):

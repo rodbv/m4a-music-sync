@@ -71,7 +71,7 @@ class EjectWorker(Worker):
 class ListWorker(Worker):
     """List the songs of the player. The folders of a USB drive are slow to read."""
 
-    listed = Signal(object, object, object)
+    listed = Signal(object, object, object, object)
 
     def __init__(self, session, player):
         super().__init__(session)
@@ -79,8 +79,9 @@ class ListWorker(Worker):
 
     def work(self):
         songs = list_songs(self.player, self.cancel.is_set)
-        if songs is not None:
-            self.listed.emit(self.player, songs, read_playlists(self.player))
+        deleted = list_songs(self.session.deleted_songs, self.cancel.is_set)
+        if songs is not None and deleted is not None:
+            self.listed.emit(self.player, songs, read_playlists(self.player), deleted)
 
 
 class PlaylistWorker(Worker):
@@ -98,22 +99,22 @@ class PlaylistWorker(Worker):
             change(*values, backups=self.session.playlist_backups)
 
 
-class EditWorker(Worker):
-    """Correct a song. It must not stop in the middle."""
+class ChangeWorker(Worker):
+    """Change a song of the player. It must not stop in the middle."""
 
-    saved = Signal(str)  # The new path.
+    changed = Signal()
 
-    def __init__(self, session, player, path, song):
+    def __init__(self, session, change):
         super().__init__(session)
-        self.player, self.path, self.edited = player, path, song
+        self.change = change
 
     def work(self):
         try:
-            self.session.edit_song(self.player, self.path, self.edited)
+            self.change()
         except SongExists:
-            self.error.emit(f"Você já tem {self.edited.name} no player")
+            self.error.emit("Você já tem uma música com esse nome no player")
         else:
-            self.saved.emit(self.edited.path)
+            self.changed.emit()
 
     def stop(self):
         return False

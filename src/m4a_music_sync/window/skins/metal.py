@@ -232,6 +232,7 @@ class Metal(Skin):
             State.FOUND: (INK, "white"),
             State.PLAYLIST: (INK, "white"),
             State.STORED: (INK, "white"),
+            State.DELETED: (INK, "white"),
             State.FAILED: (RED, "white"),
             State.READY: (GOLD, INK),
             State.ON_PLAYER: (GOLD, INK),

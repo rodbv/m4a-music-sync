@@ -24,7 +24,8 @@ The texts of the app are in Brazilian Portuguese.
 - Automatic copy when the player is connected, with a clear sign when it is safe to eject.
 - See, filter and play all the songs of the connected player.
 - Number of songs and free space of the player, always visible on its drawing.
-- Nothing is deleted from the player.
+- Correct the names and the cover of a song of the player, and change its playlists.
+- The app deletes a song from the player only when you ask, and it can put the song back.
 
 ## Install
 

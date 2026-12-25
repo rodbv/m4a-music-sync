@@ -100,7 +100,10 @@ class Editor(QDialog):
         layout.addWidget(self.results)
         self.problem = QLabel()
         layout.addWidget(self.problem)
+        self.delete = False  # The user wants this song out of the player.
         buttons = QDialogButtonBox()
+        delete = self.button("Apagar do player...", self.choose_delete)
+        buttons.addButton(delete, QDialogButtonBox.ButtonRole.ResetRole)
         buttons.addButton("Cancelar", QDialogButtonBox.ButtonRole.RejectRole)
         buttons.addButton("Salvar", QDialogButtonBox.ButtonRole.AcceptRole).setDefault(True)
         buttons.accepted.connect(self.accept)
@@ -201,6 +204,10 @@ class Editor(QDialog):
         self.song = song
         self.start_options(song.cover_url, cover)
         self.problem.setText("Confira e aperte Salvar")
+
+    def choose_delete(self):
+        self.delete = True
+        super().accept()
 
     def accept(self):
         title, artist, album = (

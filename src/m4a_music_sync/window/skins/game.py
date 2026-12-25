@@ -107,6 +107,7 @@ class Game(Skin):
             State.FOUND: (CYAN, DARK),
             State.PLAYLIST: (CYAN, DARK),
             State.STORED: (CYAN, DARK),
+            State.DELETED: (CYAN, DARK),
             State.REPEATED: ("", "#7fa3b0"),
             State.FAILED: ("", RED),
             State.READY: ("", ORANGE),

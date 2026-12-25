@@ -25,7 +25,7 @@ from m4a_music_sync.window.options import Options
 from m4a_music_sync.window.skins import SKINS
 from m4a_music_sync.window.sound import Sound
 from m4a_music_sync.window.updater import Updater
-from m4a_music_sync.window.view_model import ViewModel
+from m4a_music_sync.window.view_model import DELETED, ViewModel
 
 FAST, SLOW = 40, 120  # Milliseconds between two pictures, at work and at rest.
 
@@ -62,6 +62,7 @@ class Window(QStackedWidget):
             skin.choose_playlist.connect(self.show_playlists)
             skin.add_to_playlist.connect(self.show_playlists_of)
             skin.edit.connect(self.edit_song)
+            skin.restore.connect(self.controller.restore)
             skin.choose_skin.connect(self.show_skin_menu)
             skin.open_options.connect(lambda: self.open_options())
         self.use_skin(settings.skin if settings.skin in SKINS else next(iter(SKINS)))
@@ -130,14 +131,20 @@ class Window(QStackedWidget):
             action.setCheckable(True)
             action.setChecked(name == self.view.playlist)
             action.setData(name)
+        if self.view.deleted_songs:
+            menu.addSeparator()
+            action = menu.addAction(f"Apagadas ({len(self.view.deleted_songs)})")
+            action.setCheckable(True)
+            action.setChecked(self.view.playlist == DELETED)
+            action.setData(DELETED)
         delete, current = None, self.view.playlist
-        if current:
+        if current in self.view.playlists:
             menu.addSeparator()
             delete = menu.addAction(f"Apagar {current}...".replace("&", "&&"))
         chosen = menu.exec(button.mapToGlobal(QPoint(0, button.height())))
         if chosen and chosen is delete:
             self.delete_playlist(current, f"Apagar a playlist {current}?")
-        elif chosen and chosen.data() in ("", *self.view.playlists):
+        elif chosen and chosen.data() in ("", DELETED, *self.view.playlists):
             self.view.open_player_playlist(chosen.data())
             self.currentWidget().scroll.verticalScrollBar().setValue(0)
             self.currentWidget().refresh()
@@ -185,12 +192,19 @@ class Window(QStackedWidget):
         title, artist, album = read_names(track.file)
         song = Song(artist or track.artist, title or track.title, album or artist or track.artist)
         editor = Editor(song, self.cover_of(track), self)
-        if editor.exec():
+        if not editor.exec():
+            return
+        question = f"Apagar {track.title} do player?"
+        detail = "Ela vai para Apagadas, e dá para devolver depois."
+        if not editor.delete or self.ask(question, detail, "Apagar"):
             # Windows does not move an open file.
             self.sound.release_player()
             self.covers.reader.release()
             self.covers.forget(track.file)
-            self.controller.edit(track, editor.song)
+            if editor.delete:
+                self.controller.delete(track)
+            else:
+                self.controller.edit(track, editor.song)
 
     @staticmethod
     def cover_of(track):

@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QScrollArea, QWidg
 from m4a_music_sync.states import STAGES, SearchIn, State
 from m4a_music_sync.updates import current_version
 from m4a_music_sync.window.skins.wheel import control_at
-from m4a_music_sync.window.view_model import ORDERS, SEARCHES
+from m4a_music_sync.window.view_model import DELETED, ORDERS, SEARCHES
 
 Black = QFont.Weight.Black
 Bold = QFont.Weight.Bold
@@ -133,6 +133,8 @@ class SongList(QWidget):
             self.skin.edit.emit(track)
         elif track.state == State.STORED and self.add_button_at(index, event.position()):
             self.skin.add_to_playlist.emit(track, event.globalPosition().toPoint())
+        elif track.state == State.DELETED and on_button:
+            self.skin.restore.emit(track)
         elif track.state == State.STORED and on_button:
             self.skin.play_song.emit(track)
         else:
@@ -177,6 +179,7 @@ class Skin(QWidget):
     change_order = Signal()
     choose_playlist = Signal(QWidget)
     edit = Signal(object)
+    restore = Signal(object)
     add_to_playlist = Signal(object, QPoint)  # The place is for the menu.
     download_all = Signal()
     switch_search = Signal(str)
@@ -311,7 +314,7 @@ class Skin(QWidget):
         self.order.setVisible(len(self.view.shown if on_player else results) > 1)
         self.all.setVisible(inside and len(results) > 1)
         self.playlist.setVisible(on_player and self.view.player_songs is not None)
-        name = self.view.playlist or "Todas"
+        name = "Apagadas" if self.view.playlist == DELETED else self.view.playlist or "Todas"
         name = name if len(name) <= 12 else f"{name[:11].rstrip()}…"
         self.playlist.setText(self.case(f"{name} ↓").replace("&", "&&"))
         self.eject_button.setVisible(self.view.can_eject)

@@ -61,6 +61,16 @@ def delete_playlist(songs_folder, name, backups):
         file.unlink()
 
 
+def remove_from_playlists(songs_folder, path, backups):
+    """Take a song out of every playlist."""
+    for file in _files(songs_folder):
+        lines = _lines(file)
+        kept = _without(lines, song_id(path), songs_folder)
+        if len(kept) < len(lines):
+            _keep(file, Path(backups))
+            _write(file, "".join(kept))
+
+
 def rename_in_playlists(songs_folder, old, new, title, backups):
     """Follow a song to its new path, in every playlist."""
     folder = drive_folder(songs_folder)

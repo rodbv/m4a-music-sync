@@ -161,6 +161,7 @@ class Cyberpunk(Skin):
             State.FOUND: (YELLOW, BLACK),
             State.PLAYLIST: (YELLOW, BLACK),
             State.STORED: (YELLOW, BLACK),
+            State.DELETED: (YELLOW, BLACK),
             State.REPEATED: ("#2b2b38", "#b0b0c0"),
             State.FAILED: (RED, "white"),
             State.READY: ("#083a40", CYAN),
