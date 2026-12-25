@@ -96,3 +96,7 @@ def test_deleted_song_leaves_the_list(to_copy, tmp_path):
     (tmp_path / "new").mkdir()
     assert copy_songs(to_copy, [tmp_path / "new"], tmp_path / "player") == 0
     assert to_copy.items == []
+
+
+def test_folder_without_a_label_in_the_settings_is_the_player(tmp_path):
+    assert find_player(tmp_path, "", lambda _: "Windows", list) == tmp_path
