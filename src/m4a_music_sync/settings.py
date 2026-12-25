@@ -74,6 +74,8 @@ class Settings:
             texts = value if name == "existing_folders" else [value]
             if not isinstance(texts, list) or not all(isinstance(text, str) for text in texts):
                 raise BrokenSettings(f"O arquivo {path} tem um erro em {name}")
+        if known.get("search_in") not in list(SearchIn):
+            known.pop("search_in", None)
         return cls(**known)
 
     def save(self, path):

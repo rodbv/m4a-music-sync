@@ -1,9 +1,11 @@
+from pathlib import Path
+
 import pytest
 
 from m4a_music_sync.library import songs_in
 from m4a_music_sync.song import Song
 from m4a_music_sync.storage import VideoHistory
-from m4a_music_sync.sync import sync
+from m4a_music_sync.sync import save_song, sync
 from m4a_music_sync.youtube import DownloadFailed, YouTubeBlocked
 
 
@@ -26,6 +28,9 @@ def add_file(folder, path):
 
 @pytest.fixture
 def run(tmp_path):
+    def save(youtube, video_id, song, music, on_fraction):
+        add_file(music, song.path)
+
     def _run(title, known=(), video_id="a", **options):
         return sync(
             video_id,
@@ -34,8 +39,7 @@ def run(tmp_path):
             VideoHistory(tmp_path / "history.json"),
             set(known),
             improve=lambda song: song,
-            save=lambda youtube, video_id, song, music, on_fraction: add_file(music, song.path),
-            **options,
+            **{"save": save} | options,
         )
 
     return _run
@@ -62,6 +66,23 @@ def test_song_already_on_the_player_is_repeated(run, tmp_path, name):
 def test_failed_song_is_tried_again_on_the_next_run(run):
     assert run(DownloadFailed("gone")).failed == ["a"]
     assert run("Great Days").new == ["Coda - Great Days"]
+
+
+def test_real_save_writes_the_file_and_announces_the_song(run, tmp_path, monkeypatch):
+    def download(self, video_id, folder, on_fraction):
+        return Path(folder) / "audio.m4a"
+
+    def write_tagged(audio, cover, song, path):
+        add_file(tmp_path / "Music", path.relative_to(tmp_path / "Music"))
+
+    monkeypatch.setattr(FakeYouTube, "download", download, raising=False)
+    monkeypatch.setattr("m4a_music_sync.tagging.make_cover", lambda url, folder: None)
+    monkeypatch.setattr("m4a_music_sync.tagging.write_tagged", write_tagged)
+    saved = []
+    result = run("Great Days", on_saved=saved.append, save=save_song)
+    assert result.new == ["Coda - Great Days"]
+    assert [song.name for song in saved] == ["Coda - Great Days"]
+    assert (tmp_path / "Music" / saved[0].path).exists()
 
 
 def test_youtube_blocked_is_not_a_failed_song(run):

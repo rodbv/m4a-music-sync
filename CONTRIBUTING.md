@@ -32,7 +32,8 @@ The tests do not use the network, a sound card or a player.
 Modules outside `window/` never import from it, so they can be tested without a window.
 
 - **New look:** write a subclass of `Skin` and register it in `window/skins/__init__.py`. A skin
-  chooses colors, fonts and shapes. `Skin` decides the positions, which are the same in all of them. The tests then run on it too.
+  chooses colors, fonts and shapes. `Skin` decides the positions, which are the same in all of
+  them. The tests then run on it too.
 - **New slow work:** write a subclass of `Worker` in `window/workers.py`, and start it from a method
   of `Controller`. Only `Controller` changes the view model, never the worker.
 
@@ -67,11 +68,11 @@ To try the package on your own system:
 uv run --group packaging pyinstaller --noconfirm packaging/app.spec
 ```
 
-Then check it. With a link, the check also downloads that song. GitHub does not try a download,
+Then check it. With the id of a video, the check also downloads that song. GitHub does not try a download,
 because YouTube often refuses servers.
 
 ```
-dist/m4a-music-sync/m4a-music-sync --self-check check.txt https://youtu.be/jNQXAC9IVRw
+dist/m4a-music-sync/m4a-music-sync --self-check check.txt jNQXAC9IVRw
 ```
 
 ## Commits

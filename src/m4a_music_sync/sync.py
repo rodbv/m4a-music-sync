@@ -64,7 +64,8 @@ def sync(
             on_song(video_id, song, State.REPEATED)
         elif not cancelled():
             on_fraction(0)
-            on_saved(save(youtube, video_id, song, music_folder, on_fraction))
+            save(youtube, video_id, song, music_folder, on_fraction)
+            on_saved(song)
             report(Stage.PROCESS, 1)
             on_song(video_id, song, State.READY)
             history.add(video_id, song.name)

@@ -19,11 +19,6 @@ BLOCKED = "O YouTube bloqueou por enquanto. Tente mais tarde"
 PLAYLIST_FAILED = "Não consegui abrir essa playlist. Tente outra"
 
 
-def place_of(value):
-    """The place of a search in the settings, which a person can write by hand."""
-    return SearchIn(value) if value in list(SearchIn) else SearchIn.SONGS
-
-
 class Controller(QObject):
     def __init__(self, session, view, parent=None):
         super().__init__(parent)
@@ -38,7 +33,7 @@ class Controller(QObject):
         self.totals = Counter()  # Of all the songs since the user started the queue.
         self.served_player = None  # The connected player that already had its copy.
         self.queue = []  # Ids of the results that the user clicked.
-        self.view.search_in = place_of(session.settings.search_in)
+        self.view.search_in = SearchIn(session.settings.search_in)
         self.watch = QTimer(self, interval=2000, timeout=self.look_for_player)
         self.watch.start()
         self.look_for_player()

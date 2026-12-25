@@ -56,3 +56,9 @@ def test_unknown_setting_is_ignored(tmp_path):
     path = tmp_path / "settings.json"
     path.write_text('{"skin": "game", "volume": 3}')
     assert Settings.load(path).skin == "game"
+
+
+def test_unknown_place_of_the_search_becomes_the_default(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text('{"search_in": "moon", "playlist": "old", "skin": "streaming"}')
+    assert Settings.load(path).search_in == "songs"
