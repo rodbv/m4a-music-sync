@@ -7,8 +7,10 @@ from pathlib import Path
 
 from PySide6.QtCore import QLoggingCategory, QPoint, QTimer
 from PySide6.QtGui import QFontDatabase, QKeySequence, QShortcut
-from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QStackedWidget
+from PySide6.QtWidgets import QApplication, QInputDialog, QMenu, QMessageBox, QStackedWidget
 
+from m4a_music_sync.naming import file_name
+from m4a_music_sync.playlists import song_id
 from m4a_music_sync.session import Session
 from m4a_music_sync.settings import BrokenSettings, Settings, settings_file, settings_folder
 from m4a_music_sync.single import ALREADY_OPEN, lock
@@ -54,6 +56,8 @@ class Window(QStackedWidget):
             skin.eject.connect(self.eject)
             skin.play_song.connect(self.sound.play_song)
             skin.change_order.connect(self.change_order)
+            skin.choose_playlist.connect(self.show_playlists)
+            skin.add_to_playlist.connect(self.show_playlists_of)
             skin.choose_skin.connect(self.show_skin_menu)
             skin.open_options.connect(lambda: self.open_options())
         self.use_skin(settings.skin if settings.skin in SKINS else next(iter(SKINS)))
@@ -112,6 +116,50 @@ class Window(QStackedWidget):
             self.search_text = text
         self.currentWidget().scroll.verticalScrollBar().setValue(0)
         field.setFocus()
+
+    def show_playlists(self, button):
+        """Choose which songs the list shows."""
+        menu = QMenu(self)
+        for name in ("", *sorted(self.view.playlists, key=str.casefold)):
+            count = len(self.view.songs_of(name))
+            action = menu.addAction(f"{name or 'Todas as músicas'} ({count})".replace("&", "&&"))
+            action.setCheckable(True)
+            action.setChecked(name == self.view.playlist)
+            action.setData(name)
+        chosen = menu.exec(button.mapToGlobal(QPoint(0, button.height())))
+        if chosen and chosen.data() in ("", *self.view.playlists):
+            self.view.open_player_playlist(chosen.data())
+            self.currentWidget().scroll.verticalScrollBar().setValue(0)
+            self.currentWidget().refresh()
+
+    def show_playlists_of(self, track, place):
+        """The playlists with a mark have the song. A click puts it there, or takes it out."""
+        menu = QMenu(self)
+        for name in sorted(self.view.playlists, key=str.casefold):
+            action = menu.addAction(name.replace("&", "&&"))
+            action.setCheckable(True)
+            action.setChecked(song_id(track.path) in self.view.playlists[name])
+            action.setData(name)
+        menu.addSeparator()
+        new = menu.addAction("Nova playlist...")
+        chosen = menu.exec(place)
+        if not chosen:
+            return
+        name = self.ask_playlist_name() if chosen is new else chosen.data()
+        if name:
+            self.controller.change_playlist(name, track)
+            self.currentWidget().refresh()
+
+    def ask_playlist_name(self):
+        """A free name, as the file of the playlist can have it. Empty after a cancel."""
+        text, ok = QInputDialog.getText(self, "Nova playlist", "Nome da playlist:")
+        if not ok or not text.strip():
+            return ""
+        name = file_name(text)
+        if name.casefold() in map(str.casefold, self.view.playlists):
+            self.show_notice(f"Você já tem uma playlist {name}")
+            return ""
+        return name
 
     def change_order(self):
         if self.view.shows_player:

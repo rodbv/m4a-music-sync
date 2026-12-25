@@ -33,7 +33,8 @@ class Sound(QObject):
         self.session, self.view = session, view
         self.addresses = {}  # By video id, to play the same song again without the wait.
         self.finders = {}
-        self.queue = []  # The songs of the player that the user listens to, in their order.
+        self.listed = []  # The songs of the player that the user listens to, as in the list.
+        self.queue = []  # The same songs, in the order that they play.
         self.failures = 0  # Songs in a row that did not play.
         self.output = QAudioOutput(self)
         self.media = QMediaPlayer(self)
@@ -80,12 +81,12 @@ class Sound(QObject):
         if self.view.shuffle:
             self.shuffle_queue(self.view.sound_track)
         else:
-            places = {track.file: n for n, track in enumerate(self.view.player_songs or ())}
-            self.queue.sort(key=lambda track: places.get(track.file, 0))
+            self.queue = list(self.listed)
 
     def fill_queue(self, first):
         """Continue with the songs of the list, for example only the ones of the filter."""
-        self.queue = list(self.view.shown)
+        self.listed = list(self.view.shown)
+        self.queue = list(self.listed)
         if self.view.shuffle:
             self.shuffle_queue(first)
 

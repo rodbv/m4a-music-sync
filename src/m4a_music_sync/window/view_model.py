@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from m4a_music_sync.naming import names_in, names_on_player, plain
+from m4a_music_sync.playlists import song_id
 from m4a_music_sync.states import STAGES, Order, SearchIn, SoundState, Stage, State
 
 STATES = {
@@ -75,6 +76,8 @@ class ViewModel:
         self.ejecting = False
         self.free_space = ""
         self.player_songs = None  # Of the connected player, None until the list is ready.
+        self.playlists = {}  # Ids of the songs of each playlist of the player, by its name.
+        self.playlist = ""  # The one in the list. Empty for all the songs.
         self.player_filter = ""
         self.shuffle = False  # The order of the songs that play from the player.
         self.filtered_songs = []  # The songs of the player that have the words of the filter.
@@ -182,11 +185,14 @@ class ViewModel:
                     title, artist, path=path.as_posix(), file=str(file), state=State.STORED
                 )
             songs.append(self._player_tracks[str(file)])
+        if self.playlist not in self.playlists:
+            self.playlist = ""
         self.player_songs = sorted(songs, key=lambda song: (plain(song.artist), plain(song.title)))
         self.filter_player(self.player_filter)
 
     def forget_player_songs(self):
         self.player_songs, self.filtered_songs = None, []
+        self.playlists, self.playlist = {}, ""
         if self.selected and self.selected.file:
             self.selected = None
 
@@ -196,9 +202,34 @@ class ViewModel:
         parts = [plain(word) for word in words.split()]
         self.filtered_songs = [
             song
-            for song in self.player_songs or ()
+            for song in self.songs_of(self.playlist)
             if all(part in plain(f"{song.artist} {song.title}") for part in parts)
         ]
+
+    def songs_of(self, playlist):
+        """The songs of a playlist in its order, or all the songs."""
+        songs = self.player_songs or []
+        if not playlist:
+            return songs
+        by_id = {song_id(song.path): song for song in songs}
+        return [by_id[song] for song in self.playlists[playlist] if song in by_id]
+
+    def open_player_playlist(self, name):
+        self.playlist, self.selected = name, None
+        self.filter_player(self.player_filter)
+
+    def change_playlist(self, name, track):
+        """Add or remove the song. Return the name of the playlist, and if the song is inside."""
+        # FAT does not accept two files whose names differ only in the case.
+        name = next((old for old in self.playlists if old.casefold() == name.casefold()), name)
+        songs, song = self.playlists.setdefault(name, []), song_id(track.path)
+        inside = song not in songs
+        if inside:
+            songs.append(song)
+        else:
+            self.playlists[name] = [other for other in songs if other != song]
+        self.filter_player(self.player_filter)
+        return name, inside
 
     @property
     def player_hint(self):
@@ -207,7 +238,11 @@ class ViewModel:
             return "Conecte o player para ver as músicas dele"
         if self.player_songs is None:
             return "Lendo as músicas do player..."
-        return "Nenhuma música com esse nome" if self.player_songs else "O player está vazio"
+        if not self.player_songs:
+            return "O player está vazio"
+        if self.playlist and not self.songs_of(self.playlist):
+            return "Essa playlist está vazia"
+        return "Nenhuma música com esse nome"
 
     def label(self, track):
         plays = track is self.sound_track and self.sound == SoundState.PLAYING

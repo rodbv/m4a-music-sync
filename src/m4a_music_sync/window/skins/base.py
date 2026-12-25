@@ -3,7 +3,7 @@
 A skin chooses colors, fonts and shapes. The positions are the same in all of them.
 """
 
-from PySide6.QtCore import QPointF, QRect, QRectF, Qt, Signal
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPixmap, QPolygonF
 from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QScrollArea, QWidget
 
@@ -101,6 +101,9 @@ class SongList(QWidget):
     def area(self, index):
         return QRectF(0, index * SONG_HEIGHT, self.width(), SONG_HEIGHT)
 
+    def add_button_at(self, index, point):
+        return self.skin.add_button(self.area(index)).contains(point)
+
     def mousePressEvent(self, event):
         index = int(event.position().y() // SONG_HEIGHT)
         if index >= len(self.skin.view.shown):
@@ -111,6 +114,8 @@ class SongList(QWidget):
             self.skin.open_playlist.emit(track.video_id)
         elif track.state == State.FOUND and on_button:
             self.skin.download.emit(track.video_id)
+        elif track.state == State.STORED and self.add_button_at(index, event.position()):
+            self.skin.add_to_playlist.emit(track, event.globalPosition().toPoint())
         elif track.state == State.STORED and on_button:
             self.skin.play_song.emit(track)
         else:
@@ -153,6 +158,8 @@ class Skin(QWidget):
     download = Signal(str)
     play_song = Signal(object)
     change_order = Signal()
+    choose_playlist = Signal(QWidget)
+    add_to_playlist = Signal(object, QPoint)  # The place is for the menu.
     download_all = Signal()
     switch_search = Signal(str)
     select = Signal(object)
@@ -192,6 +199,10 @@ class Skin(QWidget):
         self.all = QPushButton(self.case("Baixar todas"), self)
         self.all.setObjectName("all")
         self.all.clicked.connect(self.download_all)
+        self.playlist = QPushButton(self)
+        self.playlist.setObjectName("order")
+        self.playlist.setToolTip("Escolhe uma playlist do player")
+        self.playlist.clicked.connect(lambda: self.choose_playlist.emit(self.playlist))
         self.eject_button = QPushButton(self.case("Ejetar"), self)
         self.eject_button.setObjectName("eject")
         self.eject_button.clicked.connect(self.eject)
@@ -203,6 +214,7 @@ class Skin(QWidget):
             *self.places.values(),
             self.order,
             self.all,
+            self.playlist,
             self.eject_button,
         ):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -280,6 +292,10 @@ class Skin(QWidget):
         self.order.setText(self.case(order))
         self.order.setVisible(len(self.view.shown if on_player else results) > 1)
         self.all.setVisible(inside and len(results) > 1)
+        self.playlist.setVisible(on_player and self.view.player_songs is not None)
+        name = self.view.playlist or "Todas"
+        name = name if len(name) <= 12 else f"{name[:11].rstrip()}…"
+        self.playlist.setText(self.case(f"{name} ↓").replace("&", "&&"))
         self.eject_button.setVisible(self.view.can_eject)
         can_stop = self.view.running and not self.view.ejecting
         if can_stop == self.stop_button.isHidden():
@@ -347,6 +363,7 @@ class Skin(QWidget):
         for number, button in enumerate(self.places.values()):
             self.put(button, LIST_LEFT + number * 92, TOOLS_TOP, 88, 30)
         self.put(self.all, right - 252, TOOLS_TOP, 130, 30)
+        self.put(self.playlist, right - 252, TOOLS_TOP, 130, 30)
         self.put(self.order, right - 114, TOOLS_TOP, 114, 30)
         self.put(self.scroll, LIST_LEFT, LIST_TOP, w - LIST_LEFT - 10, h - LIST_TOP - 88)
         self.put(self.eject_button, 440, h - STATUS_HEIGHT + 18, 120, 40)
@@ -391,6 +408,11 @@ class Skin(QWidget):
         """The part of a search result that downloads it. The rest only selects the song."""
         return QRectF(area.right() - 130, area.center().y() - 15, 118, 28)
 
+    @staticmethod
+    def add_button(area):
+        """The part of a song of the player that puts it in a playlist."""
+        return Skin.download_button(area).adjusted(-36, 0, -124, 0)
+
     def paint_song(self, p, index, track, area):
         box = area.adjusted(1, 2, -1, -4)
         self.paint_row(p, box, track)
@@ -401,6 +423,8 @@ class Skin(QWidget):
             int(box.x() + 50), int(middle - 21), self.covers.get(track, 42, 0, track.faded)
         )
         left, right = box.x() + 104, tag.x() - 62
+        if track.state == State.STORED:
+            right -= 36
         color = self.faded_color if track.faded else self.title_color
         title = QRectF(left, box.y() + 4, right - left, 24)
         text_in(p, title, LEFT, self.case(track.title), self.title_font, color)
@@ -413,6 +437,10 @@ class Skin(QWidget):
         back, front = self.tag_colors(track)
         if back:
             self.paint_tag(p, tag, back)
+        if track.state == State.STORED:
+            add = self.add_button(area)
+            self.paint_tag(p, add, back)
+            text_in(p, add, CENTER, "+", self.title_font, front)
         text_in(p, tag, CENTER, self.view.label(track).upper(), self.label_font, front)
 
     # Each skin writes the methods below.

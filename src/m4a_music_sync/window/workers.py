@@ -7,6 +7,7 @@ from PySide6.QtCore import QThread, Signal
 
 from m4a_music_sync.drives import EjectFailed, eject
 from m4a_music_sync.library import list_songs
+from m4a_music_sync.playlists import change_playlist, read_playlists
 from m4a_music_sync.youtube import DownloadFailed
 
 
@@ -69,7 +70,7 @@ class EjectWorker(Worker):
 class ListWorker(Worker):
     """List the songs of the player. The folders of a USB drive are slow to read."""
 
-    listed = Signal(object, object)
+    listed = Signal(object, object, object)
 
     def __init__(self, session, player):
         super().__init__(session)
@@ -78,7 +79,19 @@ class ListWorker(Worker):
     def work(self):
         songs = list_songs(self.player, self.cancel.is_set)
         if songs is not None:
-            self.listed.emit(self.player, songs)
+            self.listed.emit(self.player, songs, read_playlists(self.player))
+
+
+class PlaylistWorker(Worker):
+    """Write the changes of the playlists, one after the other."""
+
+    def __init__(self, session, changes):
+        super().__init__(session)
+        self.changes = changes
+
+    def work(self):
+        while self.changes:
+            change_playlist(*self.changes.popleft(), backups=self.session.playlist_backups)
 
 
 class SyncWorker(Worker):

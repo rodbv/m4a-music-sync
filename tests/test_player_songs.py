@@ -307,3 +307,101 @@ def test_the_file_is_free_as_soon_as_the_sound_stops(full, tmp_path):
     assert full.sound.media.duration() == 20_000
     full.sound.release_player()
     file.rename(file.with_name("free.wav"))
+
+
+def add(window, name, title):
+    track = next(track for track in window.view.player_songs if track.title == title)
+    window.controller.change_playlist(name, track)
+
+
+def test_playlist_shows_and_plays_its_songs_in_its_order(full, media, tmp_path):
+    add(full, "Treino", "Tom Sawyer")
+    add(full, "Treino", "Sorry")
+    settle(full)
+    assert b"Rush - Tom Sawyer.m4a" in (tmp_path / "player" / "Treino.m3u").read_bytes()
+    full.view.open_player_playlist("Treino")
+    assert titles(full) == ["Tom Sawyer", "Sorry"]
+    full.currentWidget().refresh()
+    assert full.currentWidget().playlist.text().upper() == "TREINO ↓"
+    full.sound.play_song(full.view.shown[0])
+    full.currentWidget().order.click()
+    full.currentWidget().order.click()
+    end_song(full)
+    assert full.view.hero.title == "Sorry"
+
+
+def test_second_change_takes_the_song_out_and_keeps_its_file(full, tmp_path):
+    add(full, "Treino", "Sorry")
+    full.view.open_player_playlist("Treino")
+    add(full, "treino", "Sorry")
+    settle(full)
+    assert full.view.playlists == {"Treino": []}
+    assert full.view.player_hint == "Essa playlist está vazia"
+    assert full.view.notice == "Sorry saiu de Treino"
+    assert (tmp_path / "player" / FILES[2]).exists()
+
+
+def test_playlists_are_read_with_the_songs_and_leave_with_the_player(full, tmp_path):
+    (tmp_path / "player" / "Rock.m3u").write_text(FILES[0].replace("/", "\\"))
+    full.controller.list_songs()
+    settle(full)
+    full.view.open_player_playlist("Rock")
+    assert titles(full) == ["Limelight"]
+    unplug(full, tmp_path)
+    assert (full.view.playlists, full.view.playlist) == ({}, "")
+
+
+def test_failed_change_shows_again_what_the_player_has(full, monkeypatch):
+    def fail(*_, **__):
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr("m4a_music_sync.window.workers.change_playlist", fail)
+    add(full, "Treino", "Sorry")
+    settle(full)
+    settle(full)
+    assert full.view.playlists == {}
+    assert "Não consegui gravar" in full.view.notice
+
+
+def test_eject_waits_for_the_playlists(full, tmp_path, monkeypatch):
+    seen = []
+    player = tmp_path / "player"
+    monkeypatch.setattr(
+        "m4a_music_sync.window.workers.eject", lambda _: seen.append(sorted(player.glob("*.m3u")))
+    )
+    add(full, "Treino", "Sorry")
+    add(full, "Rock", "Limelight")
+    full.eject()
+    add(full, "Late", "Limelight")
+    settle(full)
+    assert seen == [[player / "Rock.m3u", player / "Treino.m3u"]]
+
+
+def test_plus_button_asks_for_the_playlists_of_that_song(full):
+    skin = full.currentWidget()
+    full.show()
+    skin.refresh()
+    asked = []
+    skin.add_to_playlist.disconnect()
+    skin.add_to_playlist.connect(lambda track, place: asked.append(track.title))
+    QTest.mouseClick(
+        skin.songs,
+        Qt.MouseButton.LeftButton,
+        pos=skin.add_button(skin.songs.area(3)).center().toPoint(),
+    )
+    assert (asked, full.view.selected) == (["Limelight"], None)
+
+
+@pytest.mark.parametrize(
+    ("answer", "name"),
+    [
+        (("Treino: 1", True), "Treino_ 1"),
+        (("  ", True), ""),
+        (("X", False), ""),
+        (("rock", True), ""),
+    ],
+)
+def test_name_of_a_new_playlist(full, monkeypatch, answer, name):
+    full.view.playlists = {"Rock": []}
+    monkeypatch.setattr("m4a_music_sync.window.app.QInputDialog.getText", lambda *_: answer)
+    assert full.ask_playlist_name() == name

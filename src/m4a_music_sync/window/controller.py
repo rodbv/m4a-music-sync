@@ -1,6 +1,6 @@
 """Start the work that the user asks for and keep the view model current."""
 
-from collections import Counter
+from collections import Counter, deque
 
 from PySide6.QtCore import QObject, QTimer
 
@@ -9,6 +9,7 @@ from m4a_music_sync.states import SearchIn, Stage, State
 from m4a_music_sync.window.workers import (
     EjectWorker,
     ListWorker,
+    PlaylistWorker,
     SearchWorker,
     SyncWorker,
 )
@@ -34,6 +35,8 @@ class Controller(QObject):
         self.served_player = None  # The connected player that already had its copy.
         self.queue = []  # Ids of the results that the user clicked.
         self.mounter = Mounter()
+        self.changes = deque()  # Of the playlists, until the worker writes them.
+        self.writer = None
         self.view.search_in = SearchIn(session.settings.search_in)
         self.watch = QTimer(self, interval=2000, timeout=self.look_for_player)
         self.watch.start()
@@ -83,9 +86,39 @@ class Controller(QObject):
         if self.list_again:
             self.list_songs()
 
-    def on_listed(self, player, files):
+    def on_listed(self, player, files, playlists):
         if player == self.listed_player:
+            if not self.writer:  # Otherwise the view is newer than the files.
+                self.view.playlists = playlists
             self.view.show_player_songs(player, files)
+
+    def change_playlist(self, name, track):
+        """Put a song in a playlist, or take it out if it is there. A new name makes a playlist."""
+        player = self.session.player()
+        if not player or self.view.ejecting or track not in (self.view.player_songs or ()):
+            return
+        name, inside = self.view.change_playlist(name, track)
+        self.changes.append((player, name, track.path, track.title, inside))
+        action = "entrou em" if inside else "saiu de"
+        self.view.notice = f"{track.title} {action} {name}"
+        self.write_playlists()
+
+    def write_playlists(self):
+        if self.changes and not self.writer:
+            self.writer = PlaylistWorker(self.session, self.changes)
+            self.writer.error.connect(self.on_playlist_error)
+            self.writer.finished.connect(self.on_playlists_written)
+            self.writer.start()
+
+    def on_playlists_written(self):
+        self.writer.wait()
+        self.writer = None
+        self.write_playlists()
+
+    def on_playlist_error(self, _):
+        self.changes.clear()
+        self.view.notice = "Não consegui gravar a playlist. O player está conectado?"
+        self.list_songs()  # Shows again what the files have.
 
     def search(self, words):
         """Show what YouTube finds. The downloads and the copy continue."""
@@ -113,6 +146,8 @@ class Controller(QObject):
         settings = self.session.settings
         self.view.selected, self.view.notice = None, ""
         self.view.search_in = SearchIn(place)
+        if self.view.shows_player and self.view.player_connected:
+            self.view.notice = "Aperte + para pôr uma música em uma playlist"
         # The app opens with a search, and the results stay for the return from the player.
         if place in (SearchIn.PLAYER, settings.search_in):
             return
@@ -198,6 +233,8 @@ class Controller(QObject):
                 # The system refuses to eject a drive in use.
                 self.list_songs()
                 self.lister.wait()
+            if self.writer:
+                self.writer.wait()
             worker = EjectWorker(self.session, player)
             worker.ejected.connect(self.on_ejected)
             self.set_problem("")
@@ -233,7 +270,7 @@ class Controller(QObject):
         return True
 
     def wait(self):
-        for worker in (self.worker, self.search_worker, self.lister):
+        for worker in (self.worker, self.search_worker, self.lister, self.writer):
             if worker:
                 worker.wait()
 

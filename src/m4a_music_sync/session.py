@@ -26,6 +26,7 @@ class Session:
         # The last songs seen on the player, to find repeated songs when it is not connected.
         self.on_player = JsonList(Path(folder) / "on-player.json")
 
+        self.playlist_backups = Path(folder) / "playlist-backups"
         self.music_failed = False  # The last search gave videos instead of songs.
 
     def player(self):
