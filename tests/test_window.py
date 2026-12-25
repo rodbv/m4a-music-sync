@@ -101,7 +101,7 @@ def test_search_without_results_says_so(window):
     window.controller.session.search = lambda words: []
     window.start("zzzz")
     wait(window)
-    assert window.view.notice == "Não achei essa música"
+    assert window.view.notice == "Não achei essa música. Tente no YouTube"
 
 
 def test_download_failed_in_a_search_shows_a_message(window):

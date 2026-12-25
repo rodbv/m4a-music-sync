@@ -133,3 +133,44 @@ def test_eject_button_is_hidden_during_the_work(window):
     window.currentWidget().refresh()
     assert not window.currentWidget().eject_button.isVisible()
     window.view.running = False
+
+
+@pytest.mark.parametrize("skin", SKINS)
+def test_button_changes_the_search_and_repeats_it(window, skin):
+    session = window.controller.session
+    session.search = lambda words: [(session.settings.search_in, words, SONG)]
+    window.use_skin(skin)
+    window.show()
+    skin = window.currentWidget()
+    window.start("great days")
+    wait(window)
+    skin.refresh()
+    assert skin.kind.text().lower() == "yt music"
+    skin.kind.click()
+    wait(window)
+    skin.refresh()
+    assert skin.kind.text().lower() == "youtube"
+    assert [track.video_id for track in window.view.tracks] == ["videos"]
+    assert Settings.load(window.settings_path).search_in == "videos"
+
+
+def test_button_before_a_search_only_changes_the_place(window):
+    window.currentWidget().kind.click()
+    assert not window.view.searching
+    assert not window.view.songs_only
+
+
+@pytest.mark.parametrize("skin", SKINS)
+def test_buttons_do_not_cover_each_other_in_the_smallest_window(window, skin):
+    window.use_skin(skin)
+    window.resize(window.minimumSize())
+    window.show()
+    skin = window.currentWidget()
+    window.view.show_results([(name, name, SONG) for name in ("a", "b")])
+    window.view.is_playlist = True
+    skin.refresh()
+    buttons = [skin.all, skin.order, skin.kind, skin.go, skin.playlist, skin.skins, skin.options]
+    for number, button in enumerate(buttons):
+        assert button.isVisible()
+        for other in buttons[number + 1 :]:
+            assert not button.geometry().intersects(other.geometry())

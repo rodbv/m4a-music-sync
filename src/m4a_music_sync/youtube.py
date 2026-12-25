@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import yt_dlp
+from ytmusicapi import YTMusic
 
 from m4a_music_sync.links import video_id_in, video_link
 
@@ -28,6 +29,18 @@ def is_song(video):
     title = (video.get("title") or "").lower()
     is_short = "#short" in title or "/shorts/" in (video.get("url") or "")
     return (video.get("duration") or 0) >= SHORTEST_SONG and not is_short
+
+
+def _as_video(song):
+    """A song of YouTube Music as yt-dlp describes the same video."""
+    artists = " / ".join(artist["name"] for artist in song["artists"])
+    return {
+        "id": song["videoId"],
+        "title": song["title"],
+        "channel": f"{artists} - Topic",
+        "album": (song.get("album") or {}).get("name"),
+        "duration": song.get("duration_seconds"),
+    }
 
 
 class YouTube:
@@ -62,6 +75,20 @@ class YouTube:
         # One page of YouTube has about 20 videos, enough to replace the ones that are not songs.
         info = self._extract(f"ytsearch20:{words}", extract_flat=True)
         return [video for video in info["entries"] if is_song(video)][:count]
+
+    def songs(self, words, count=8):
+        """The best results of YouTube Music, as `search` gives them.
+
+        This has no covers of fans, clips or tutorials, only published songs.
+        """
+        try:
+            found = YTMusic().search(words, filter="songs", limit=count)
+            videos = [_as_video(song) for song in found]
+        except Exception as error:
+            # The library reads the pages of YouTube Music. When they change, any error can
+            # appear, and the caller uses the other search.
+            raise DownloadFailed(str(error)) from error
+        return [video for video in videos if is_song(video)][:count]
 
     def info(self, video_id):
         return self._extract(video_link(video_id))

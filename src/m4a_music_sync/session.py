@@ -6,11 +6,11 @@ from pathlib import Path
 from m4a_music_sync.library import find_song, songs_in
 from m4a_music_sync.naming import song_keys
 from m4a_music_sync.player import copy_songs, find_player
-from m4a_music_sync.settings import settings_file
+from m4a_music_sync.settings import SONGS, settings_file
 from m4a_music_sync.song import from_youtube, improve_with_deezer, with_clean_names
 from m4a_music_sync.storage import JsonList, VideoHistory
 from m4a_music_sync.sync import sync
-from m4a_music_sync.youtube import YouTube
+from m4a_music_sync.youtube import DownloadFailed, YouTube
 
 
 def preview(video):
@@ -31,13 +31,22 @@ class Session:
 
     def search(self, words):
         """Video id, YouTube title and song of each result, with the song as a download names it."""
-        videos = YouTube(self.settings.browser).search(words)
+        videos = self._find(words)
         with ThreadPoolExecutor(max_workers=4) as pool:
             songs = pool.map(preview, videos)
             return [
                 (video["id"], video["title"], song)
                 for video, song in zip(videos, songs, strict=True)
             ]
+
+    def _find(self, words):
+        youtube = YouTube(self.settings.browser)
+        if self.settings.search_in == SONGS:
+            try:
+                return youtube.songs(words)
+            except DownloadFailed:
+                pass  # The search of videos gives the message if this one fails too.
+        return youtube.search(words)
 
     def playlist(self, link):
         """The songs, as in `search`, and the ids of the ones that the user already has.

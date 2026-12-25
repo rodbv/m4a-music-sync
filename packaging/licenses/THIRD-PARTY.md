@@ -13,6 +13,7 @@ GNU General Public License, version 3. Its text is in `gpl-3.0.txt`, and the tex
 | Deno | MIT | https://github.com/denoland/deno |
 | yt-dlp | Unlicense | https://github.com/yt-dlp/yt-dlp |
 | yt-dlp-ejs | Unlicense, MIT and ISC | https://github.com/yt-dlp/ejs |
+| ytmusicapi | MIT | https://github.com/sigma67/ytmusicapi |
 | mutagen | GPL 2 or later | https://github.com/quodlibet/mutagen |
 | Rich | MIT | https://github.com/Textualize/rich |
 | Fira Sans and JetBrains Mono | SIL Open Font License | in the folder of the app |

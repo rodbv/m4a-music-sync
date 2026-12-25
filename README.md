@@ -13,6 +13,7 @@ The texts of the app are in Brazilian Portuguese.
 ## Features
 
 - Search by name, spelling mistakes included, or paste a link to a video or playlist.
+- Search only published songs, from YouTube Music, or all the videos.
 - Choose some songs of a playlist, or download all of them.
 - Results without Shorts and without clips of less than one minute, by relevance or by duration.
 - Listen to a song before the download.
@@ -56,6 +57,7 @@ player yet.
    `Usar M2`. On Linux, open the player once in the file manager first.
 2. Type the name of a song, or paste a link. A link to a playlist shows its songs, and `Baixar todas`
    downloads all of them.
+   The button `YT Music` changes the search to `YouTube`, which also has covers of fans.
 3. Click a song to see how it will look on the player. The wheel of the drawing plays it and changes
    to the next one, and the blue bar jumps to another point. A song that is not downloaded takes
    about 10 seconds to start.

@@ -19,6 +19,7 @@ analysis = Analysis(
     datas=[
         *collect_data_files("m4a_music_sync"),
         *copy_metadata("m4a-music-sync"),
+        *collect_data_files("ytmusicapi"),
         (str(tools), "tools"),
         (str(HERE.parent / "LICENSE"), "licenses"),
         (str(HERE / "licenses"), "licenses"),

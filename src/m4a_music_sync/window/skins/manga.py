@@ -56,8 +56,9 @@ class Manga(Skin):
         self.put(self.message, w - 636, 68, 420, 22)
         self.put(self.eject_button, 450, h - 58, 120, 44)
         left = 450
-        self.put(self.order, w - 392, 198, 174, 36)
-        self.put(self.all, w - 550, 198, 150, 36)
+        self.put(self.kind, w - 340, 198, 122, 36)
+        self.put(self.order, w - 474, 198, 126, 36)
+        self.put(self.all, w - 624, 198, 142, 36)
         self.put(self.scroll, left, 244, w - left - 14, h - 244 - 88)
 
     def paint(self, p, w, h):

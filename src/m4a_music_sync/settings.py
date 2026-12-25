@@ -23,6 +23,9 @@ def settings_file(folder):
     return Path(folder) / "settings.json"
 
 
+SONGS, VIDEOS = "songs", "videos"
+
+
 class BrokenSettings(Exception):
     pass
 
@@ -40,6 +43,8 @@ class Settings:
     # Browser whose YouTube login yt-dlp uses, for example "firefox".
     browser: str = ""
     skin: str = "cyberpunk"
+    # Where a search looks: SONGS for YouTube Music, VIDEOS for all of YouTube.
+    search_in: str = SONGS
 
     @property
     def music_path(self):

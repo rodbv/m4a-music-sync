@@ -19,6 +19,7 @@ def self_check(report, link=None):
     import subprocess
 
     import yt_dlp_ejs  # noqa: F401
+    import ytmusicapi
     from PySide6.QtGui import QFontDatabase
     from PySide6.QtWidgets import QApplication
 
@@ -33,6 +34,8 @@ def self_check(report, link=None):
         assert found and Path(found).parent == TOOLS, f"{tool} is not in the package: {found}"
         subprocess.run([found, "-version" if tool == "ffmpeg" else "--version"], check=True)
         report.write(f"{tool} works\n")
+    ytmusicapi.YTMusic()  # It needs its translations.
+    report.write("ytmusicapi works\n")
     QApplication(sys.argv[:1])
     app.load_fonts()
     assert "Fira Sans" in QFontDatabase.families(), "the fonts are missing"

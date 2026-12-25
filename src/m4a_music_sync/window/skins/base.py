@@ -125,6 +125,7 @@ class Skin(QWidget):
     start = Signal(str)
     download = Signal(str)
     download_all = Signal()
+    switch_search = Signal()
     select = Signal(object)
     control = Signal(str, float)  # Of the drawing of the player.
     start_playlist = Signal()
@@ -146,6 +147,12 @@ class Skin(QWidget):
         self.skins = QPushButton(self.case("Skins"), self)
         self.options = QPushButton(self.case("Opções"), self)
         self.message = QLabel(self)
+        self.kind = QPushButton(self)
+        self.kind.setObjectName("kind")
+        self.kind.setToolTip(
+            "YT Music: só músicas publicadas. YouTube: tudo, com covers e versões de fãs"
+        )
+        self.kind.clicked.connect(self.switch_search)
         self.order = QPushButton(self)
         self.order.setObjectName("order")
         self.order.setToolTip("Muda a ordem dos resultados da busca")
@@ -161,6 +168,7 @@ class Skin(QWidget):
             self.playlist,
             self.skins,
             self.options,
+            self.kind,
             self.order,
             self.all,
             self.eject_button,
@@ -215,6 +223,8 @@ class Skin(QWidget):
         self.go.setText(self.case(action))
         self.message.setText(self.view.notice)
         self.go.setEnabled(not self.view.searching)
+        self.kind.setText(self.case("YT Music" if self.view.songs_only else "YouTube"))
+        self.kind.setEnabled(not self.view.searching)
         results = self.view.results
         self.order.setText(self.case(ORDERS[self.view.order]))
         self.order.setVisible(len(results) > 1)

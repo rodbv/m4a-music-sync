@@ -6,6 +6,7 @@ from PySide6.QtCore import QObject, QTimer
 
 from m4a_music_sync.drives import free_space
 from m4a_music_sync.links import video_id_in, video_link
+from m4a_music_sync.settings import SONGS, VIDEOS
 from m4a_music_sync.states import Stage, State
 from m4a_music_sync.window.workers import (
     CountWorker,
@@ -25,12 +26,14 @@ class Controller(QObject):
         self.session, self.view = session, view
         self.worker = self.search_worker = self.counter = None
         self.closed = False
+        self.last_words = None  # Of the results in the list.
         self.counting = self.count_again = False
         self.counted_player = None
         self.copy_failed = False
         self.totals = Counter()  # Of all the songs since the user started the queue.
         self.served_player = None  # The connected player that already had its copy.
         self.queue = []  # Ids of the results that the user clicked.
+        self.view.songs_only = session.settings.search_in == SONGS
         self.watch = QTimer(self, interval=2000, timeout=self.look_for_player)
         self.watch.start()
         self.look_for_player()
@@ -82,13 +85,24 @@ class Controller(QObject):
     def search(self, words):
         """Show the songs that YouTube finds. The downloads and the copy continue."""
         if not self.view.searching:
+            self.last_words = words
             worker = SearchWorker(self.session, words)
             worker.found.connect(self.on_found)
             self.run_search(worker, "Procurando...")
 
+    def switch_search(self):
+        """Change between songs and videos, and repeat the last search there."""
+        settings = self.session.settings
+        settings.search_in = VIDEOS if settings.search_in == SONGS else SONGS
+        settings.save(self.session.settings_path)
+        self.view.songs_only = settings.search_in == SONGS
+        if self.last_words:
+            self.search(self.last_words)
+
     def open_playlist(self, link):
         """Show the songs of a playlist. The user then chooses some of them, or all."""
         if not self.view.searching:
+            self.last_words = None
             worker = PlaylistWorker(self.session, link)
             worker.found.connect(self.on_playlist)
             self.run_search(worker, "Abrindo a playlist...")
@@ -115,6 +129,7 @@ class Controller(QObject):
     def download_link(self, link):
         """Download a video or a whole playlist now."""
         if not self.view.running:
+            self.last_words = None
             self.view.start_run()
             self.start_queue()
             self.start(link)
@@ -253,7 +268,8 @@ class Controller(QObject):
         if not self.view.running:
             self.view.update_stage(Stage.SEARCH, 1, 1)
         found = "Clique em uma música e aperte o play do player para ouvir"
-        self.view.notice = found if songs else "Não achei essa música"
+        hint = ". Tente no YouTube" if self.view.songs_only else ""
+        self.view.notice = found if songs else f"Não achei essa música{hint}"
 
     def on_playlist(self, playlist):
         self.view.show_results(*playlist)
