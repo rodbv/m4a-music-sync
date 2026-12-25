@@ -50,7 +50,7 @@ def paint_song_on_m2(p, skin, body, outline):
         clock=view.clock,
     )
     paint_connection(p, body, *view.connection)
-    paint_free_space(p, body, view.free_space)
+    paint_storage(p, body, view.storage)
 
 
 def paint_connection(p, body, label, mood):
@@ -72,11 +72,13 @@ def paint_connection(p, body, label, mood):
     text_in(p, area.adjusted(w * 0.07, 0, 0, 0), CENTER, label, font(w * 0.062, DemiBold), color)
 
 
-def paint_free_space(p, body, value):
+def paint_storage(p, body, lines):
     w = body.width()
-    area = QRectF(body.x() + w * 0.1, 0, w * 0.8, w * 0.09)
-    area.moveCenter(QPointF(body.center().x(), body.y() + body.height() * 0.6))
-    text_in(p, area, CENTER, value, font(w * 0.056, DemiBold), GRAY)
+    for number, line in enumerate(lines):
+        area = QRectF(body.x() + w * 0.1, 0, w * 0.8, w * 0.09)
+        middle = body.y() + body.height() * (0.598 + 0.031 * number)
+        area.moveCenter(QPointF(body.center().x(), middle))
+        text_in(p, area, CENTER, line, font(w * 0.056, DemiBold), GRAY)
 
 
 def paint_m2(p, body, outline, track, cover, position, count, seconds, sound, clock):

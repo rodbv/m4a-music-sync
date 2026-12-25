@@ -423,7 +423,7 @@ wheels = [
 
 [[package]]
 name = "m4a-music-sync"
-version = "0.2.0"
+version = "0.2.1"
 source = { editable = "." }
 dependencies = [
     { name = "pyside6-addons" },
