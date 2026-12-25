@@ -1,31 +1,15 @@
 """Find the player and copy the new songs to it."""
 
 import os
-import sys
 from pathlib import Path
 
+from m4a_music_sync.drives import drive_label, drive_letters
 from m4a_music_sync.library import keys_of, songs_in
 
 BLOCK_SIZE = 1024 * 1024
 
 
-def drive_label(path):
-    """Label of a Windows drive. Empty elsewhere, where the mount path has the label."""
-    if sys.platform != "win32":
-        return ""
-    import ctypes
-
-    label = ctypes.create_unicode_buffer(261)
-    root = Path(path).anchor
-    ok = ctypes.windll.kernel32.GetVolumeInformationW(root, label, 261, None, None, None, None, 0)
-    return label.value if ok else ""
-
-
-def drives():
-    return os.listdrives() if sys.platform == "win32" else []
-
-
-def find_player(folder, label, label_of=drive_label, drives=drives):
+def find_player(folder, label, label_of=drive_label, letters=drive_letters):
     """The songs folder of the connected player, or None.
 
     Windows can give the player another letter, or its letter to another drive,
@@ -37,7 +21,7 @@ def find_player(folder, label, label_of=drive_label, drives=drives):
     if folder.is_dir() and (label is None or label_of(folder) == label):
         return folder
     if label:
-        for drive in drives():
+        for drive in letters():
             moved = Path(drive) / folder.relative_to(folder.anchor)
             if label_of(drive) == label and moved.is_dir():
                 return moved

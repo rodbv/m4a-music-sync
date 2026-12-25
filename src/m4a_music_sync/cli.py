@@ -5,9 +5,9 @@ import shutil
 import sys
 from pathlib import Path
 
+from m4a_music_sync.drives import drive_label
 from m4a_music_sync.folders import pick_folder
 from m4a_music_sync.links import clean_link, clean_playlist_link
-from m4a_music_sync.player import drive_label
 from m4a_music_sync.screen import Timeline
 from m4a_music_sync.session import Session
 from m4a_music_sync.settings import BrokenSettings, Settings, settings_folder

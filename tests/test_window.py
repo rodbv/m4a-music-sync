@@ -10,12 +10,11 @@ from PySide6.QtCore import QEventLoop, QPoint, QPointF, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from m4a_music_sync.drives import Drive, EjectFailed
 from m4a_music_sync.settings import Settings
 from m4a_music_sync.song import Song
 from m4a_music_sync.sync import Result
 from m4a_music_sync.window.app import Window, load_fonts
-from m4a_music_sync.window.drives import Drive, is_removable
-from m4a_music_sync.window.eject import EjectFailed
 from m4a_music_sync.window.options import Options
 from m4a_music_sync.window.skins import SKINS, m2
 from m4a_music_sync.window.view_model import ViewModel
@@ -602,10 +601,6 @@ def test_with_two_drives_the_user_presses_the_button_of_the_player(window, monke
     assert button.text() == "Usar M2 (31 GB)"
     button.click()
     assert Path(options.player.text()) == Path("/media/b/Music")
-
-
-def test_system_disk_is_not_a_usb_drive():
-    assert not is_removable(Path.home().anchor)
 
 
 @pytest.mark.parametrize("skin", SKINS)

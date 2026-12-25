@@ -6,8 +6,8 @@ import threading
 
 from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
+from m4a_music_sync.drives import EjectFailed, eject
 from m4a_music_sync.links import video_link
-from m4a_music_sync.window.eject import EjectFailed, eject
 from m4a_music_sync.youtube import DownloadFailed
 
 PREPARING = "Preparando..."

@@ -3,7 +3,7 @@ from subprocess import CompletedProcess
 
 import pytest
 
-from m4a_music_sync.window.eject import EjectFailed, _eject_on_linux, eject
+from m4a_music_sync.drives import EjectFailed, _eject_on_linux, eject, is_removable
 
 
 def fake_run(results, calls):
@@ -34,3 +34,7 @@ def test_refused_power_off_after_the_unmount_is_not_an_error():
 def test_system_disk_raises_eject_failed():
     with pytest.raises(EjectFailed, match="not on a USB drive"):
         eject(Path.home())
+
+
+def test_system_disk_is_not_a_usb_drive():
+    assert not is_removable(Path.home().anchor)

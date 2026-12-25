@@ -14,9 +14,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from m4a_music_sync.drives import drive_label, usb_drives
 from m4a_music_sync.links import clean_playlist_link
-from m4a_music_sync.player import drive_label
-from m4a_music_sync.window.drives import usb_drives
 
 NO_DRIVE = """Conecte o player no USB para ele aparecer aqui.
 No Linux, abra o player uma vez no gerenciador de arquivos.
