@@ -37,7 +37,8 @@ only.
 
 ## Use the window
 
-1. Open `Opções` and choose the folder for the songs on the PC and the music folder of the player.
+1. Choose the folder for the songs on the PC, connect the player and press its button, for example
+   `Usar M2`. On Linux, open the player once in the file manager first.
 2. Type the name of a song, or paste a link.
 3. Click a song to see how it will look on the player. The wheel of the drawing plays it and changes
    to the next one, and the blue bar jumps to another point. A song that is not downloaded takes

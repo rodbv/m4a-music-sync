@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -15,6 +16,11 @@ from PySide6.QtWidgets import (
 
 from m4a_music_sync.links import clean_playlist_link
 from m4a_music_sync.player import drive_label
+from m4a_music_sync.window.drives import usb_drives
+
+NO_DRIVE = """Conecte o player no USB para ele aparecer aqui.
+No Linux, abra o player uma vez no gerenciador de arquivos.
+Você também pode fazer isso depois, em Opções."""
 
 
 class Options(QDialog):
@@ -34,9 +40,12 @@ class Options(QDialog):
         self.layout_ = QVBoxLayout(self)
         self.layout_.setSpacing(8)
         self.music = self.add_folder("Pasta das músicas no PC", str(settings.music_path))
-        self.player = self.add_folder(
-            "Pasta das músicas no player (conecte o player antes)", settings.player_folder
-        )
+        self.player = self.add_folder("Pasta das músicas no player", settings.player_folder)
+        self.drives, self.first_run = None, folders_only
+        self.drive_buttons = QVBoxLayout()
+        self.layout_.addLayout(self.drive_buttons)
+        self.look_for_drives()
+        QTimer(self, interval=1000, timeout=self.look_for_drives).start()
         self.playlist = QLineEdit(settings.playlist)
         if not folders_only:
             self.layout_.addWidget(QLabel("Link da sua playlist do YouTube"))
@@ -61,6 +70,24 @@ class Options(QDialog):
         row.addWidget(choose)
         self.layout_.addLayout(row)
         return field
+
+    def look_for_drives(self):
+        """Offer each connected USB drive. On the first run, a single drive is chosen at once."""
+        drives = usb_drives()
+        if drives == self.drives:
+            return
+        self.drives = drives
+        while old := self.drive_buttons.takeAt(0):
+            old.widget().deleteLater()
+        for drive in drives:
+            button = QPushButton(drive.label)
+            button.setAutoDefault(False)
+            button.clicked.connect(lambda _, songs=drive.songs: self.player.setText(str(songs)))
+            self.drive_buttons.addWidget(button)
+        if not drives:
+            self.drive_buttons.addWidget(QLabel(NO_DRIVE))
+        elif self.first_run and len(drives) == 1 and not self.player.text():
+            self.player.setText(str(drives[0].songs))
 
     def choose(self, title, field):
         start = field.text() or str(Path.home())
