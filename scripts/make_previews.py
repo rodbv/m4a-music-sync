@@ -1,4 +1,4 @@
-"""Save a picture of each skin in docs/images, with invented songs and without the network."""
+"""Save the pictures of docs/images, with invented songs and without the network."""
 
 import os
 import tempfile
@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication
 
 from m4a_music_sync.settings import Settings
 from m4a_music_sync.song import Song
+from m4a_music_sync.states import SearchIn
 from m4a_music_sync.window.app import Window, load_fonts
 from m4a_music_sync.window.skins import SKINS
 
@@ -38,6 +39,23 @@ def fill(view):
     view.update_stage("process", 0.5)
 
 
+def fill_player(window, folder):
+    """The tab with the songs of the player."""
+    files = [folder / f"{artist}/Album/{artist} - {title}.m4a" for artist, title, *_ in SONGS]
+    view = window.view
+    view.start_search()
+    view.player_connected = view.player_chosen = True
+    view.playlists = {"Arcade": []}
+    view.show_player_songs(folder, files)
+    durations = {title: duration for _, title, duration, _ in SONGS}
+    for track in view.player_songs:
+        track.duration = durations[track.title]
+        window.covers.from_files[track.file] = None
+    view.free_space = "12,4 GB livres (39%)"
+    window.switch_search(SearchIn.PLAYER)
+    view.select(view.shown[2])
+
+
 def main():
     app = QApplication([])
     load_fonts()
@@ -52,6 +70,11 @@ def main():
             app.processEvents()
             window.grab().save(str(IMAGES / f"{key}.png"))
         window.view.running = False
+        window.controller.watch.stop()
+        fill_player(window, Path(folder))
+        window.use_skin("cyberpunk")
+        app.processEvents()
+        window.grab().save(str(IMAGES / "player.png"))
         window.close()
 
 

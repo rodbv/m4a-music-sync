@@ -1,8 +1,5 @@
 # Contributing
 
-If you work with an AI agent, it follows [AGENTS.md](AGENTS.md). Gemini CLI and Claude Code read that
-file when they start in this folder.
-
 ## Set up
 
 Install [uv](https://docs.astral.sh/uv/), FFmpeg, and Deno or Node.js. Then:
@@ -21,6 +18,7 @@ The tests do not use the network, a sound card or a player.
 |---|---|
 | `youtube.py`, `song.py` | find the video, download it, and find the right names |
 | `naming.py` | how songs and files are called, and how two names are compared |
+| `playlists.py`, `editing.py` | the `.m3u` files of the player, and the correction or deletion of its songs. Every change first keeps a copy on the PC |
 | `library.py`, `storage.py`, `settings.py` | the songs on a disk, and the data files |
 | `sync.py`, `player.py`, `session.py` | skip owned songs, copy the new ones to the player |
 | `drives.py` | USB drives, with all the code for Windows and Linux |
