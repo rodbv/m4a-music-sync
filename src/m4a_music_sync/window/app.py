@@ -5,7 +5,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QTimer
+from PySide6.QtCore import QLoggingCategory, QPoint, QTimer
 from PySide6.QtGui import QFontDatabase, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QStackedWidget
 
@@ -16,6 +16,7 @@ from m4a_music_sync.window.controller import Controller
 from m4a_music_sync.window.covers import Covers
 from m4a_music_sync.window.options import Options
 from m4a_music_sync.window.skins import SKINS
+from m4a_music_sync.window.sound import Sound
 from m4a_music_sync.window.view_model import ViewModel
 
 FAST, SLOW = 40, 120  # Milliseconds between two pictures, at work and at rest.
@@ -29,6 +30,8 @@ class Window(QStackedWidget):
         self.settings, self.settings_path = settings, Path(folder) / "settings.json"
         self.view = ViewModel()
         self.controller = Controller(Session(settings, folder), self.view, self)
+        self.sound = Sound(self.controller.session, self.view, self)
+        self.sound.problem.connect(self.show_notice)
         covers = Covers(self)
         self.skins = {key: skin(self.view, covers) for key, skin in SKINS.items()}
         for skin in self.skins.values():
@@ -37,6 +40,7 @@ class Window(QStackedWidget):
             skin.download.connect(self.controller.add)
             skin.start_playlist.connect(self.start_playlist)
             skin.stop.connect(self.controller.cancel)
+            skin.control.connect(self.sound.use)
             skin.choose_skin.connect(self.show_skin_menu)
             skin.open_options.connect(self.open_options)
         self.use_skin(settings.skin if settings.skin in SKINS else next(iter(SKINS)))
@@ -45,10 +49,15 @@ class Window(QStackedWidget):
         self.drawing.start()
 
     def draw(self):
-        interval = FAST if self.view.running else SLOW
+        moving = self.view.running or self.view.sound in ("loading", "playing")
+        interval = FAST if moving else SLOW
+        self.sound.follow()
         self.view.clock += self.drawing.interval() / 1000
         self.drawing.setInterval(interval)
         self.currentWidget().refresh()
+
+    def show_notice(self, text):
+        self.view.notice = text
 
     def use_skin(self, key):
         """Change the look. The text in the link field and the work continue."""
@@ -103,9 +112,10 @@ class Window(QStackedWidget):
             QMessageBox.warning(self, "Copiando", "Espere a cópia para o player terminar.")
             event.ignore()
             return
+        self.hide()
+        self.sound.close()
         worker = self.controller.worker
         if worker and worker.isRunning():
-            self.hide()
             self.controller.cancel()
             worker.wait()
         event.accept()
@@ -120,6 +130,8 @@ def main():
     parser = argparse.ArgumentParser(description="Window of m4a-music-sync")
     parser.add_argument("--settings-folder", type=Path, default=settings_folder())
     args = parser.parse_args()
+    # Without this, FFmpeg writes the details of each song on the terminal.
+    QLoggingCategory.setFilterRules("qt.multimedia.*=false")
     app = QApplication(sys.argv[:1])
     app.setStyle("Fusion")
     load_fonts()

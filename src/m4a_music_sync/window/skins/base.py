@@ -5,6 +5,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPolygonF
 from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QScrollArea, QWidget
 
 from m4a_music_sync.links import clean_link
+from m4a_music_sync.window.skins.wheel import control_at
 
 Black = QFont.Weight.Black
 Bold = QFont.Weight.Bold
@@ -53,8 +54,9 @@ def smooth(p):
 
 HELP = (
     "1. Digite o nome de uma música ou cole um link do YouTube",
-    "2. Aperte BAIXAR nas músicas que você quer",
-    "3. Conecte o player: as músicas vão para ele sozinhas",
+    "2. Clique em uma música e aperte o play do player para ouvir",
+    "3. Aperte BAIXAR nas músicas que você quer",
+    "4. Conecte o player: as músicas vão para ele sozinhas",
 )
 
 
@@ -115,6 +117,7 @@ class Skin(QWidget):
 
     start = Signal(str)
     download = Signal(str)
+    control = Signal(str, float)  # Of the drawing of the player.
     start_playlist = Signal()
     stop = Signal()
     choose_skin = Signal(QWidget)
@@ -123,6 +126,8 @@ class Skin(QWidget):
     def __init__(self, view, covers):
         super().__init__()
         self.view, self.covers = view, covers
+        self.player_place = None  # Transform and body of the last drawing of the player.
+        self.setMouseTracking(True)
         self.link = QLineEdit(self)
         self.link.setPlaceholderText("Nome da música ou link")
         self.go = QPushButton(self.case("Buscar"), self)
@@ -188,6 +193,21 @@ class Skin(QWidget):
                 self.scroll.ensureVisible(int(area.x()), int(area.y()), 0, 120)
         self.update()
         self.songs.update()
+
+    def control_at(self, point):
+        if not self.player_place:
+            return None
+        transform, body = self.player_place
+        return control_at(body, transform.inverted()[0].map(point))
+
+    def mousePressEvent(self, event):
+        if control := self.control_at(event.position()):
+            self.control.emit(*control)
+            self.refresh()
+
+    def mouseMoveEvent(self, event):
+        over = self.control_at(event.position())
+        self.setCursor(Qt.CursorShape.PointingHandCursor if over else Qt.CursorShape.ArrowCursor)
 
     def resizeEvent(self, _):
         self.place(self.width(), self.height())

@@ -7,6 +7,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QLinearGradient, QPainterPath, QPen
 
 from m4a_music_sync.window.skins.base import CENTER, LEFT, RIGHT, DemiBold, font, polygon, text_in
+from m4a_music_sync.window.skins.wheel import BUTTON, MARGIN, PROGRESS, WHEEL, wheel_center
 
 WIDTH_TO_HEIGHT = 0.405
 WHITE, GRAY, BLUE = "#f4f4f6", "#c9c9d0", "#2f55ff"
@@ -31,18 +32,23 @@ def fit_m2(area):
 
 def paint_song_on_m2(p, skin, body, outline):
     """Draw the player with the large song of the view model on its screen."""
-    track, tracks = skin.view.hero, skin.view.tracks
+    view = skin.view
+    track, tracks = view.hero, view.tracks
+    skin.player_place = p.worldTransform(), body
+    sounds = track is not None and track is view.sound_track
     paint_m2(
         p,
         body,
         outline,
         track,
         cover=lambda size: skin.covers.get(track, size),
-        position=tracks.index(track) + 1 if track else 0,
+        position=tracks.index(track) + 1 if track in tracks else 0,
         count=len(tracks),
-        seconds=skin.view.clock,
+        seconds=view.sound_position if sounds else 0,
+        sound=view.sound if sounds else "stopped",
+        clock=view.clock,
     )
-    paint_connection(p, body, *skin.view.connection)
+    paint_connection(p, body, *view.connection)
 
 
 def paint_connection(p, body, label, mood):
@@ -50,7 +56,7 @@ def paint_connection(p, body, label, mood):
     w = body.width()
     p.setPen(Qt.PenStyle.NoPen)
     if mood == "off":
-        p.setBrush(QColor(0, 0, 0, 150))
+        p.setBrush(QColor(0, 0, 0, 90))
         p.drawRoundedRect(body, w * 0.05, w * 0.05)
     color = {"off": "#a0a0aa", "busy": "#ff4040", "ok": "#5dff7a"}[mood]
     area = QRectF(0, 0, w * 0.74, w * 0.125)
@@ -64,13 +70,13 @@ def paint_connection(p, body, label, mood):
     text_in(p, area.adjusted(w * 0.07, 0, 0, 0), CENTER, label, font(w * 0.062, DemiBold), color)
 
 
-def paint_m2(p, body, outline, track, cover, position, count, seconds):
+def paint_m2(p, body, outline, track, cover, position, count, seconds, sound, clock):
     """Draw the player in `body`. `cover` receives a size and returns the picture."""
     x, y, w, h = body.x(), body.y(), body.width(), body.height()
     paint_body(p, body, outline)
 
     def row(center, height):
-        return QRectF(x + w * 0.11, y + h * center - height / 2, w * 0.78, height)
+        return QRectF(x + w * MARGIN, y + h * center - height / 2, w * (1 - 2 * MARGIN), height)
 
     small = font(w * 0.066, DemiBold)
     text_in(p, row(0.05, 16), LEFT, time.strftime("%H:%M"), small, WHITE)
@@ -84,16 +90,17 @@ def paint_m2(p, body, outline, track, cover, position, count, seconds):
         text_in(p, row(0.094, 18), CENTER, file_name(track), font(w * 0.07, DemiBold), WHITE)
         size = int(w * 0.58)
         p.drawPixmap(int(x + (w - size) / 2), int(y + h * 0.12), cover(size))
-        played = seconds % track.duration if track.duration else 0
-        paint_progress(p, row(0.392, 4), played / track.duration if track.duration else 0)
+        played = min(seconds / track.duration, 1) if track.duration else 0
+        paint_progress(p, row(PROGRESS, 4), played)
         times, tiny = row(0.42, 14), font(w * 0.054, DemiBold)
-        text_in(p, times, LEFT, clock_text(played), tiny, GRAY)
-        text_in(p, times, CENTER, f"{position:04d}/{count:04d}", tiny, GRAY)
+        text_in(p, times, LEFT, clock_text(seconds), tiny, GRAY)
+        middle = "carregando" if sound == "loading" else f"{position:04d}/{count:04d}"
+        text_in(p, times, CENTER, middle, tiny, GRAY)
         text_in(p, times, RIGHT, clock_text(track.duration), tiny, GRAY)
-        paint_controls(p, row(0.47, w * 0.13), w)
+        paint_controls(p, row(0.47, w * 0.13), w, sound, clock)
     else:
         text_in(p, row(0.24, 20), CENTER, "sem música", small, "#77777f")
-    paint_wheel(p, QPointF(x + w / 2, y + h * 0.8), w)
+    paint_wheel(p, wheel_center(body), w)
     p.setPen(QColor("#9a9aa2"))
     p.setFont(font(w * 0.08))
     p.drawText(row(0.6, 18), LEFT, "⠿")
@@ -125,14 +132,23 @@ def paint_progress(p, area, played):
     p.drawEllipse(QPointF(area.x() + done, area.center().y()), 4.5, 4.5)
 
 
-def paint_controls(p, area, w):
+def paint_controls(p, area, w, sound, clock):
     center, radius = area.center(), w * 0.058
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(QColor(WHITE))
     p.drawEllipse(center, radius, radius)
-    for side in (-1, 1):
-        bar = QRectF(center.x() + side * radius * 0.3 - 1, center.y() - radius / 2, 2, radius)
-        p.fillRect(bar, QColor("black"))
+    p.setBrush(QColor("black"))
+    x, y, half = center.x(), center.y(), radius / 2
+    if sound == "playing":
+        for side in (-1, 1):
+            p.drawRect(QRectF(x + side * radius * 0.3 - 1, y - half, 2, radius))
+    elif sound == "loading":
+        p.setPen(QPen(QColor(BLUE), 2.5))
+        circle = QRectF(x - radius, y - radius, radius * 2, radius * 2)
+        p.drawArc(circle, int(-clock * 360 * 16) % 5760, 100 * 16)
+    else:
+        left = x - half * 0.7
+        p.drawPolygon(polygon((left, y - half), (x + half, y), (left, y + half)))
     text_in(p, area, RIGHT, "NOR", font(w * 0.06, DemiBold), WHITE)
     # Repeat: an open circle.
     p.setPen(QPen(QColor(WHITE), 1.6))
@@ -145,9 +161,9 @@ def paint_controls(p, area, w):
 def paint_wheel(p, center, w):
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(QColor("#4b4b50"))
-    p.drawEllipse(center, w * 0.3, w * 0.3)
+    p.drawEllipse(center, w * WHEEL, w * WHEEL)
     p.setBrush(QColor("#050506"))
-    p.drawEllipse(center, w * 0.16, w * 0.16)
+    p.drawEllipse(center, w * BUTTON, w * BUTTON)
     p.setPen(QPen(QColor("#d8d8dd"), 1.6))
     p.setBrush(Qt.BrushStyle.NoBrush)
     tip, far = w * 0.025, w * 0.235

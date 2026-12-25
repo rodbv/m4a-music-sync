@@ -167,9 +167,8 @@ class Controller(QObject):
         for result in songs:
             self.view.show_result(*result)
         self.view.update_stage("search", 1, 1)
-        self.view.notice = (
-            "Aperte BAIXAR nas músicas que você quer" if songs else "Não achei essa música"
-        )
+        found = "Clique em uma música e aperte o play do player para ouvir"
+        self.view.notice = found if songs else "Não achei essa música"
 
     def on_error(self, message):
         self.view.stop_copy()

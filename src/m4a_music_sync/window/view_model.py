@@ -54,6 +54,9 @@ class ViewModel:
         self.player_connected = False
         self.free_space = ""
         self.songs_waiting = 0
+        self.sound = "stopped"  # Or "loading", "playing" and "paused".
+        self.sound_track = None
+        self.sound_position = 0.0  # Seconds.
         self.start_run()
 
     def start_run(self, keep_songs=False):
@@ -129,8 +132,9 @@ class ViewModel:
 
     @property
     def hero(self):
-        """The song to show large: the one the user clicked, else the one at work."""
-        return self.selected or self.current or (self.tracks[0] if self.tracks else None)
+        """The song to show large: the one the user clicked, the one that plays or is at work."""
+        playing = self.sound_track if self.sound != "stopped" else None
+        return self.selected or playing or self.current or (self.tracks[0] if self.tracks else None)
 
     @property
     def connection(self):

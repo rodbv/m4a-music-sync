@@ -4,7 +4,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QEventLoop, QPoint, Qt, QTimer
+from PySide6.QtCore import QEventLoop, QPoint, QPointF, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -289,3 +289,131 @@ def test_songs_waiting_from_another_day_appear_in_the_list_during_the_copy():
     view = ViewModel()
     view.update_copy(SONG.path, 1, 2)
     assert (view.tracks[0].title, view.tracks[0].state) == ("Great Days", "copying")
+
+
+class FakeMedia:
+    """The part of QMediaPlayer that Sound uses. CI has no sound card."""
+
+    def __init__(self):
+        self.calls = []
+
+    def setSource(self, source):  # noqa: N802
+        if not source.isEmpty():
+            self.calls.append(source.fileName())
+
+    def setPosition(self, milliseconds):  # noqa: N802
+        self.calls.append(milliseconds)
+
+    def duration(self):
+        return 200_000
+
+    def play(self):
+        self.calls.append("play")
+
+    def pause(self):
+        self.calls.append("pause")
+
+    def stop(self):
+        pass
+
+
+@pytest.fixture
+def media(window):
+    window.sound.media.stop()
+    window.sound.media = FakeMedia()
+    window.controller.session.sound_address = lambda video_id: f"https://sound.example/{video_id}"
+    for video_id in ("abc", "def"):
+        window.view.show_result(video_id, video_id, SONG)
+    return window.sound.media
+
+
+def wait_for_address(window):
+    for finder in list(window.sound.finders.values()):
+        finder.wait()
+    for _ in range(3):
+        QApplication.processEvents()
+
+
+def press(window, x, y):
+    """Click the drawing of the player, at a part of its width and height."""
+    skin = window.currentWidget()
+    window.show()
+    window.grab()
+    transform, body = skin.player_place
+    point = body.topLeft() + QPointF(x * body.width(), y * body.height())
+    QTest.mouseClick(skin, Qt.MouseButton.LeftButton, pos=transform.map(point).toPoint())
+
+
+PLAY, NEXT, MIDDLE_OF_BAR = (0.5, 0.8), (0.73, 0.8), (0.5, 0.392)
+
+
+@pytest.mark.parametrize("skin", SKINS)
+def test_center_of_the_wheel_plays_and_pauses(window, media, skin):
+    window.use_skin(skin)
+    press(window, *PLAY)
+    assert window.view.sound == "loading"
+    wait_for_address(window)
+    assert window.view.sound == "playing"
+    press(window, *PLAY)
+    assert window.view.sound == "paused"
+    press(window, *PLAY)
+    assert media.calls == ["abc", "play", "pause", "play"]
+
+
+def test_right_side_of_the_wheel_plays_the_next_song(window, media):
+    press(window, *PLAY)
+    wait_for_address(window)
+    press(window, *NEXT)
+    wait_for_address(window)
+    assert media.calls == ["abc", "play", "def", "play"]
+    press(window, *NEXT)
+    assert window.view.hero is window.view.tracks[1]
+
+
+def test_progress_bar_jumps_to_that_point(window, media):
+    press(window, *MIDDLE_OF_BAR)
+    assert media.calls == []
+    press(window, *PLAY)
+    wait_for_address(window)
+    press(window, *MIDDLE_OF_BAR)
+    assert media.calls[-1] == pytest.approx(100_000, abs=2000)
+
+
+def test_downloaded_song_plays_from_the_file(window, media, tmp_path):
+    file = tmp_path / "pc" / SONG.path
+    file.parent.mkdir(parents=True)
+    file.write_text("audio")
+    window.view.update_song("abc", None, "on_player")
+    press(window, *PLAY)
+    assert media.calls == ["01 - Great Days.m4a", "play"]
+
+
+def test_another_song_on_the_player_stops_the_sound(window, media):
+    press(window, *PLAY)
+    window.view.select(window.view.tracks[1])
+    window.draw()
+    wait_for_address(window)
+    assert window.view.sound == "stopped"
+    assert media.calls == []
+
+
+def test_song_continues_during_a_new_search(window, media):
+    press(window, *PLAY)
+    wait_for_address(window)
+    window.controller.session.search = lambda words: [("ghi", "other", SONG)]
+    window.start("other")
+    wait(window)
+    window.draw()
+    assert window.view.sound == "playing"
+    assert window.view.hero.video_id == "abc"
+
+
+def test_sound_that_does_not_open_shows_a_message(window, media):
+    def sound_address(video_id):
+        raise DownloadFailed("blocked")
+
+    window.controller.session.sound_address = sound_address
+    press(window, *PLAY)
+    wait_for_address(window)
+    assert window.view.sound == "stopped"
+    assert "Não consegui tocar" in window.view.notice

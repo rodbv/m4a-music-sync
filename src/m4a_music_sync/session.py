@@ -36,6 +36,10 @@ class Session:
                 for video, song in zip(videos, songs, strict=True)
             ]
 
+    def sound_address(self, video_id):
+        """Address of the sound on YouTube, to play it without a download."""
+        return YouTube(self.settings.browser).info(video_id)["url"]
+
     def download(self, link, **events):
         """Download the new songs of a link. `events` are the callbacks of `sync`."""
         if player := self.player():

@@ -11,7 +11,9 @@ uv run m4a-music-sync "LINK"          # a video or a playlist
 ```
 
 The window also searches YouTube: type a song name, spelling mistakes included. A click on a song
-shows it on the drawing of the player, which also says if the player is connected. The `Baixar`
+shows it on the drawing of the player, which also says if the player is connected. The wheel of
+the drawing plays the song and changes to the next one, and its blue bar jumps to another point.
+A song that is not downloaded takes about 10 seconds to start. The `Baixar`
 button of a result downloads it, or puts it in the queue when another download is running.
 
 The window shows the same work with four skins (Cyberpunk, Mangá, Game and Streaming). `Ctrl+T`
@@ -51,8 +53,9 @@ run. A song already on the player is not copied again, and nothing is deleted fr
 
 ## Ideas
 
+- Add a listen button next to the `Baixar` button of each result.
+
 - Search by song name in the terminal, and accept Spotify links as the source of names.
-- Play the songs in the window.
 - Show the songs that are on the player when it is connected.
 - Recognize a repeated song when one source writes the artist in Japanese and the other in Latin
   letters. Today it is downloaded again.

@@ -5,6 +5,7 @@ description = "Download songs from YouTube links and playlists as tagged m4a fil
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "pyside6-addons>=6.12.1",
     "pyside6-essentials>=6.12.1",
     "rich>=15.0.0",
     "yt-dlp[default]",
