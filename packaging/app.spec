@@ -5,7 +5,7 @@ from pathlib import Path
 
 import deno
 import imageio_ffmpeg
-from PyInstaller.utils.hooks import collect_data_files
+from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
 HERE = Path(SPECPATH)
 SUFFIX = ".exe" if sys.platform == "win32" else ""
@@ -18,6 +18,7 @@ analysis = Analysis(
     [str(HERE / "start.py")],
     datas=[
         *collect_data_files("m4a_music_sync"),
+        *copy_metadata("m4a-music-sync"),
         (str(tools), "tools"),
         (str(HERE.parent / "LICENSE"), "licenses"),
         (str(HERE / "licenses"), "licenses"),

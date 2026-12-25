@@ -14,11 +14,13 @@ from m4a_music_sync.session import Session
 from m4a_music_sync.settings import BrokenSettings, Settings, settings_file, settings_folder
 from m4a_music_sync.single import ALREADY_OPEN, lock
 from m4a_music_sync.states import SoundState
+from m4a_music_sync.updates import start_installer
 from m4a_music_sync.window.controller import Controller
 from m4a_music_sync.window.covers import Covers
 from m4a_music_sync.window.options import Options
 from m4a_music_sync.window.skins import SKINS
 from m4a_music_sync.window.sound import Sound
+from m4a_music_sync.window.updater import Updater
 from m4a_music_sync.window.view_model import ViewModel
 
 FAST, SLOW = 40, 120  # Milliseconds between two pictures, at work and at rest.
@@ -35,12 +37,14 @@ class Window(QStackedWidget):
         self.controller = Controller(session, self.view, self)
         self.sound = Sound(session, self.view, self)
         self.sound.problem.connect(self.show_notice)
+        self.updater = Updater(self, Path(folder))
         covers = Covers(self)
         self.skins = {key: skin(self.view, covers) for key, skin in SKINS.items()}
         for skin in self.skins.values():
             self.addWidget(skin)
             skin.start.connect(self.start)
             skin.download.connect(self.controller.add)
+            skin.download_all.connect(self.controller.add_all)
             skin.start_playlist.connect(self.start_playlist)
             skin.stop.connect(self.controller.cancel)
             skin.control.connect(self.sound.use)
@@ -54,7 +58,8 @@ class Window(QStackedWidget):
         self.drawing.start()
 
     def draw(self):
-        moving = self.view.running or self.view.sound in (SoundState.LOADING, SoundState.PLAYING)
+        sound_moves = self.view.sound in (SoundState.LOADING, SoundState.PLAYING)
+        moving = self.view.running or self.view.searching or sound_moves
         interval = FAST if moving else SLOW
         self.sound.follow()
         self.view.clock += self.drawing.interval() / 1000
@@ -90,7 +95,7 @@ class Window(QStackedWidget):
 
     def start(self, text):
         if link := clean_link(text):
-            self.controller.start(link)
+            self.controller.open_link(link)
             self.currentWidget().link.clear()
         elif words := words_to_search(text):
             self.controller.search(words)
@@ -102,7 +107,7 @@ class Window(QStackedWidget):
         if not self.settings.playlist:
             self.open_options()
         if self.settings.playlist:
-            self.controller.start(self.settings.playlist)
+            self.controller.download_link(self.settings.playlist)
 
     def choose_folders(self):
         """The first run needs only the folders. The playlist can wait."""
@@ -120,9 +125,8 @@ class Window(QStackedWidget):
             return
         self.hide()
         self.sound.close()
-        worker = self.controller.worker
-        if worker:
-            worker.wait()
+        self.controller.wait()
+        self.updater.close()
         event.accept()
 
 
@@ -156,6 +160,9 @@ def main():
     window.show()
     if not settings.music_folder:
         QTimer.singleShot(0, window.choose_folders)
+    window.updater.check()
     code = app.exec()
     this_program.unlock()
+    if window.updater.installer:
+        start_installer(window.updater.installer)
     sys.exit(code)

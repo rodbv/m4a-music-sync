@@ -45,3 +45,29 @@ Name: "{autodesktop}\m4a-music-sync"; Filename: "{app}\m4a-music-sync.exe"; Task
 
 [Run]
 Filename: "{app}\m4a-music-sync.exe"; Description: "{cm:LaunchProgram,m4a-music-sync}"; Flags: nowait postinstall skipifsilent
+; An update from the app asks nothing, so the app must open again by itself.
+Filename: "{app}\m4a-music-sync.exe"; Flags: nowait; Check: MustRelaunch
+
+[Code]
+// The files of an open app cannot be replaced. packaging\start.py creates this mutex.
+function InitializeSetup: Boolean;
+var
+  Seconds: Integer;
+begin
+  Result := True;
+  Seconds := 0;
+  while Result and CheckForMutexes('m4a-music-sync-open') do
+    if WizardSilent then
+    begin
+      Sleep(1000);
+      Seconds := Seconds + 1;
+      Result := Seconds < 60;
+    end
+    else
+      Result := MsgBox('Feche o m4a-music-sync e aperte OK.', mbInformation, MB_OKCANCEL) = IDOK;
+end;
+
+function MustRelaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;

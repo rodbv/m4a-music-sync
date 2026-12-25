@@ -13,10 +13,13 @@ The texts of the app are in Brazilian Portuguese.
 ## Features
 
 - Search by name, spelling mistakes included, or paste a link to a video or playlist.
+- Choose some songs of a playlist, or download all of them.
+- Results without Shorts and without clips of less than one minute, by relevance or by duration.
 - Listen to a song before the download.
 - Names, album, track number and square cover from Deezer, when it has the same song.
 - No repeated songs: the app compares the songs on the PC, on the player and in the history.
 - Automatic copy when the player is connected, with a clear sign when it is safe to eject.
+- Free space of the player, always visible on its drawing.
 - Nothing is deleted from the player.
 
 ## Install
@@ -28,7 +31,8 @@ Download `m4a-music-sync-...-setup.exe` from the
 the app needs. The installer has no paid signature, so Windows shows a warning the first time: press
 `Mais informações`, then `Executar assim mesmo`.
 
-YouTube changes often. If the downloads stop, install the newest release.
+When a newer version exists, the app asks if you want to update. It downloads the installer from the
+releases, checks it, and opens again. YouTube changes often, so an update can also repair downloads.
 
 ### Linux, or to work on the code
 
@@ -50,15 +54,17 @@ player yet.
 
 1. Choose the folder for the songs on the PC, connect the player and press its button, for example
    `Usar M2`. On Linux, open the player once in the file manager first.
-2. Type the name of a song, or paste a link.
+2. Type the name of a song, or paste a link. A link to a playlist shows its songs, and `Baixar todas`
+   downloads all of them.
 3. Click a song to see how it will look on the player. The wheel of the drawing plays it and changes
    to the next one, and the blue bar jumps to another point. A song that is not downloaded takes
    about 10 seconds to start.
-4. Press `Baixar` on the songs that you want. They wait in a queue.
+4. Press `Baixar` on the songs that you want. They wait in a queue. You can search for more songs
+   while the queue continues: the corner with the state of the player shows its progress.
 5. Wait for `PODE EJETAR`, press `Ejetar`, and take the cable out when the app says so.
 
-`Baixar playlist` downloads the new songs of the playlist chosen in `Opções`. The playlist must be
-public or unlisted. `Ctrl+T` or the `Skins` button changes the look at any time.
+`Baixar playlist` downloads at once the new songs of the playlist chosen in `Opções`. The playlist must be
+public or unlisted. While the app works, this button is `Parar`. `Ctrl+T` or the `Skins` button changes the look at any time.
 
 ## Use the terminal
 
@@ -96,7 +102,7 @@ The app keeps `settings.json` in `~/.config/m4a-music-sync` on Linux and in
 - Name songs better when Deezer does not have them. Today the channel can become the artist, and a
   title such as `Metallica: Master of Puppets (Manchester, England - June 18, 2019)` is cut at the
   hyphen.
-- Say in the window when a newer version exists, and build one each month with the newest yt-dlp.
+- Build a version each month with the newest yt-dlp.
 - Search by song name in the terminal, and accept Spotify links as the source of names.
 - Recognize a repeated song when one source writes the artist in Japanese and the other in Latin
   letters. Today it is downloaded again.

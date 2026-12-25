@@ -34,7 +34,13 @@ def run(window, link=LINK):
 
 
 def wait(window):
-    window.controller.worker.wait()
+    window.controller.wait()
+    for _ in range(3):
+        QApplication.processEvents()
+
+
+def wait_for_search(window):
+    window.controller.search_worker.wait()
     for _ in range(3):
         QApplication.processEvents()
 

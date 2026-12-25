@@ -1,5 +1,6 @@
 """Start of the installed program, which brings its own FFmpeg and Deno."""
 
+import ctypes
 import os
 import sys
 import tempfile
@@ -22,7 +23,10 @@ def self_check(report, link=None):
     from PySide6.QtWidgets import QApplication
 
     from m4a_music_sync.settings import Settings
+    from m4a_music_sync.updates import current_version
     from m4a_music_sync.window.skins import SKINS
+
+    report.write(f"version {current_version()}\n")
 
     for tool in ("ffmpeg", "deno"):
         found = shutil.which(tool)
@@ -49,6 +53,12 @@ def self_check(report, link=None):
     report.write("OK\n")
 
 
+def tell_the_installer_that_the_app_is_open():
+    """The installer waits for the end of this mutex, which Windows removes with the program."""
+    if sys.platform == "win32":
+        ctypes.windll.kernel32.CreateMutexW(None, False, "m4a-music-sync-open")
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--self-check"]:
         # A program without a console has no standard output, so the report goes to a file.
@@ -59,4 +69,5 @@ if __name__ == "__main__":
                 traceback.print_exc(file=report)
                 sys.exit(1)
     else:
+        tell_the_installer_that_the_app_is_open()
         app.main()

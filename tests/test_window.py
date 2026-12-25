@@ -1,4 +1,5 @@
 import threading
+from collections import namedtuple
 
 from PySide6.QtWidgets import QApplication, QMessageBox
 from window_tools import LINK, SONG, fake_download, run, wait
@@ -7,6 +8,8 @@ from m4a_music_sync.drives import EjectFailed
 from m4a_music_sync.sync import Result
 from m4a_music_sync.window.view_model import ViewModel
 from m4a_music_sync.youtube import DownloadFailed
+
+Usage = namedtuple("Usage", "total used free")
 
 
 def test_download_is_copied_and_the_player_can_be_ejected(window, tmp_path):
@@ -83,11 +86,11 @@ def test_stop_returns_the_queue_to_the_results(window):
     window.controller.session.download = lambda link, cancelled, **_: (
         window.controller.worker.cancel.wait(5) and Result()
     )
-    window.controller.start(LINK, keep_songs=True)
+    window.controller.add("abc")
     window.controller.add("def")
     window.controller.cancel()
     wait(window)
-    assert [track.state for track in window.view.tracks] == ["found"]
+    assert [track.state for track in window.view.tracks] == ["found", "found"]
     assert not window.view.running
 
 
@@ -242,3 +245,19 @@ def test_eject_failed_shows_a_message_and_the_player_stays_connected(window, mon
     wait(window)
     assert "Não consegui ejetar" in window.view.notice
     assert window.view.can_eject
+
+
+def test_free_space_changes_after_a_copy_and_disappears_without_the_player(
+    window, tmp_path, monkeypatch
+):
+    drive = [32_000_000_000, 0, 16_000_000_000]
+    monkeypatch.setattr("shutil.disk_usage", lambda folder: Usage(*drive))
+    window.controller.look_for_player()
+    assert window.view.free_space == "16,0 GB livres (50%)"
+    drive[2] = 8_000_000_000
+    fake_download(window, tmp_path)
+    run(window)
+    assert window.view.free_space == "8,0 GB livres (25%)"
+    (tmp_path / "player").rename(tmp_path / "away")
+    window.controller.look_for_player()
+    assert window.view.free_space == ""

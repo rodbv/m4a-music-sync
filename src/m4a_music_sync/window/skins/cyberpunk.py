@@ -62,7 +62,7 @@ class Cyberpunk(Skin):
 
     def __init__(self, view, covers):
         super().__init__(view, covers)
-        for button in (self.skins, self.options):
+        for button in (self.skins, self.options, self.order, self.all):
             button.setStyleSheet(
                 f"QPushButton {{ background: #16161f; color: {CYAN}; font-size: 13px }}"
             )
@@ -76,7 +76,9 @@ class Cyberpunk(Skin):
         self.put(self.message, w - 654, 86, 420, 30)
         self.put(self.eject_button, 440, h - 56, 120, 40)
         left = 370
-        self.put(self.scroll, left, 194, w - left - 14, h - 194 - 90)
+        self.put(self.order, w - 194, 174, 170, 24)
+        self.put(self.all, w - 352, 174, 150, 24)
+        self.put(self.scroll, left, 202, w - left - 14, h - 202 - 90)
 
     def paint(self, p, w, h):
         background = QLinearGradient(0, 0, w, h)
