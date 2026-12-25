@@ -3,6 +3,7 @@
 import shutil
 import subprocess
 import time
+import wave
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
@@ -173,4 +174,54 @@ def test_cover_and_duration_of_a_file(tmp_path, kind):
 def test_broken_file_has_no_cover(tmp_path):
     (tmp_path / "song.m4a").write_text("not a song")
     assert read_song(tmp_path / "song.m4a") == (b"", 0)
-    assert read_song(tmp_path / "gone.m4a") == (b"", 0)
+    with pytest.raises(FileNotFoundError):
+        read_song(tmp_path / "gone.m4a")
+
+
+def test_covers_load_after_a_lost_connection(full, monkeypatch):
+    def lost(file):
+        raise FileNotFoundError(file)
+
+    def draw():
+        full.currentWidget().refresh()
+        full.grab()
+        full.covers.reader.wait()
+        for _ in range(3):
+            QApplication.processEvents()
+
+    full.show()
+    monkeypatch.setattr("m4a_music_sync.window.covers.read_song", lost)
+    draw()
+    assert full.view.shown[0].duration == 0
+    monkeypatch.setattr("m4a_music_sync.window.covers.read_song", lambda file: (b"", 61))
+    draw()
+    draw()
+    assert [track.duration for track in full.view.shown] == [61] * 5
+
+
+def test_second_click_on_the_tab_keeps_the_open_playlist(full):
+    full.switch_search(SearchIn.PLAYLISTS)
+    full.view.show_result("abc", "Great Days", SONG)
+    full.view.is_playlist = True
+    full.switch_search(SearchIn.PLAYER)
+    full.switch_search(SearchIn.PLAYER)
+    full.switch_search(SearchIn.PLAYLISTS)
+    assert (full.view.is_playlist, titles(full)) == (True, ["Great Days"])
+
+
+def test_the_file_is_free_as_soon_as_the_sound_stops(full, tmp_path):
+    """Windows refuses to rename an open file, and to eject its drive."""
+    file = tmp_path / "player" / "Beep - One.wav"
+    with wave.open(str(file), "wb") as sound:
+        sound.setparams((1, 2, 8000, 0, "NONE", ""))
+        sound.writeframes(bytes(8000 * 2 * 20))
+    full.controller.list_songs()
+    settle(full)
+    full.sound.play_song(next(song for song in full.view.shown if song.title == "One"))
+    end = time.monotonic() + 5
+    while not full.sound.media.duration() and time.monotonic() < end:
+        QApplication.processEvents()
+        time.sleep(0.01)
+    assert full.sound.media.duration() == 20_000
+    full.sound.release_player()
+    file.rename(file.with_name("free.wav"))

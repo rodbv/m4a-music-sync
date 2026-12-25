@@ -52,10 +52,15 @@ def write_tagged(audio, cover, song, destination):
 
 
 def read_song(file):
-    """The bytes of the cover, empty without one, and the duration in seconds."""
+    """The bytes of the cover, empty without one, and the duration in seconds.
+
+    Raise FileNotFoundError when the file is gone, for example with the cable of the player.
+    """
     try:
         song = mutagen.File(file)
-    except mutagen.MutagenError:
+    except mutagen.MutagenError as error:
+        if not Path(file).exists():
+            raise FileNotFoundError(file) from error
         return b"", 0
     if song is None:
         return b"", 0

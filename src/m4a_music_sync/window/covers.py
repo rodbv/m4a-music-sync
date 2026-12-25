@@ -50,7 +50,11 @@ class FileReader(QThread):
                 track = self.waiting.pop()  # The last one is the one that the user looks at.
             except IndexError:
                 return
-            cover, duration = read_song(track.file)
+            try:
+                cover, duration = read_song(track.file)
+            except OSError:
+                self.asked.discard(track.file)  # The window can ask again after a connection.
+                continue
             image = QImage.fromData(cover)
             if not image.isNull():
                 image = image.scaled(

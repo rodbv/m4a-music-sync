@@ -105,7 +105,7 @@ class Controller(QObject):
         if self.view.searching:
             return
         if place == self.view.search_in:
-            if self.view.is_playlist:
+            if place == SearchIn.PLAYLISTS and self.view.is_playlist:
                 self.close_playlist()
             return
         settings = self.session.settings
