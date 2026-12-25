@@ -11,6 +11,11 @@ def test_topic_channel_name_wins_over_the_artist_field():
     assert from_youtube(info | {"artists": ["岩崎琢"]}).artist == "Taku Iwasaki"
 
 
+def test_shared_channel_is_not_the_artist():
+    info = {"title": "Blue Bird", "channel": "Release - Topic", "track": "Blue Bird"}
+    assert from_youtube(info | {"artists": ["Beppe Caruana"]}).artist == "Beppe Caruana"
+
+
 def test_artist_comes_from_the_video_title_without_the_noise():
     song = from_youtube({"title": "Dio - Holy Diver (Official Music Video)", "channel": "RHINO"})
     assert (song.artist, song.title) == ("Dio", "Holy Diver")

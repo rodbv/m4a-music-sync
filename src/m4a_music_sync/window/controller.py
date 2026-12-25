@@ -268,6 +268,8 @@ class Controller(QObject):
         if not self.view.running:
             self.view.update_stage(Stage.SEARCH, 1, 1)
         found = "Clique em uma música e aperte o play do player para ouvir"
+        if self.session.music_failed:
+            found = "O YT Music falhou. Estes resultados são do YouTube"
         hint = ". Tente no YouTube" if self.view.songs_only else ""
         self.view.notice = found if songs else f"Não achei essa música{hint}"
 

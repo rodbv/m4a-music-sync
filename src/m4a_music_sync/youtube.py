@@ -83,7 +83,7 @@ class YouTube:
         """
         try:
             found = YTMusic().search(words, filter="songs", limit=count)
-            videos = [_as_video(song) for song in found]
+            videos = [_as_video(song) for song in found if song["videoId"]]
         except Exception as error:
             # The library reads the pages of YouTube Music. When they change, any error can
             # appear, and the caller uses the other search.

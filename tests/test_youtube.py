@@ -102,3 +102,7 @@ def test_search_uses_the_videos_when_youtube_music_fails(session, monkeypatch):
 
     monkeypatch.setattr(YouTube, "songs", fail)
     assert ids(session.search("x")) == ["cover"]
+    assert session.music_failed
+    session.settings.search_in = VIDEOS
+    session.search("x")
+    assert not session.music_failed

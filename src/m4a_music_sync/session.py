@@ -25,6 +25,8 @@ class Session:
         # The last songs seen on the player, to find repeated songs when it is not connected.
         self.on_player = JsonList(Path(folder) / "on-player.json")
 
+        self.music_failed = False  # The last search gave videos instead of songs.
+
     def player(self):
         """The songs folder of the connected player, or None."""
         return find_player(self.settings.player_folder, self.settings.player_label)
@@ -41,11 +43,12 @@ class Session:
 
     def _find(self, words):
         youtube = YouTube(self.settings.browser)
+        self.music_failed = False
         if self.settings.search_in == SONGS:
             try:
                 return youtube.songs(words)
             except DownloadFailed:
-                pass  # The search of videos gives the message if this one fails too.
+                self.music_failed = True
         return youtube.search(words)
 
     def playlist(self, link):
