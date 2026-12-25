@@ -1,5 +1,8 @@
 # Contributing
 
+If you work with an AI agent, it follows [AGENTS.md](AGENTS.md). Gemini CLI and Claude Code read that
+file when they start in this folder.
+
 ## Set up
 
 Install [uv](https://docs.astral.sh/uv/), FFmpeg, and Deno or Node.js. Then:
@@ -37,10 +40,10 @@ Modules outside `window/` never import from it, because the terminal version use
 ## Try the window without changing your own settings
 
 ```
-uv run m4a-music-sync-window --settings-folder /tmp/m4a-test
+uv run python scripts/try_window.py
 ```
 
-Choose any two empty folders in `Opções`. One of them takes the place of the player.
+It uses the folders `test-data/pc` and `test-data/player`. Git ignores `test-data`.
 
 ## Update the pictures of the README
 
