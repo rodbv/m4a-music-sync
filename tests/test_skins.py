@@ -196,3 +196,16 @@ def test_night_shift_ends_when_the_queue_ends():
     assert hour_of(view) == "2 AM"
     view.running, view.copied = False, True
     assert hour_of(view) == "6 AM"
+
+
+def test_background_is_drawn_again_only_for_another_size_or_scale(window, monkeypatch):
+    skin = window.currentWidget()
+    skin.resize(1000, 720)
+    first = skin.background_picture()
+    assert skin.background_picture() is first
+    monkeypatch.setattr(skin, "devicePixelRatioF", lambda: 1.5)
+    larger = skin.background_picture()
+    assert (larger.width(), larger.devicePixelRatio()) == (1500, 1.5)
+    monkeypatch.setattr(skin, "devicePixelRatioF", lambda: 1.0)
+    skin.resize(1500, 1080)
+    assert skin.background_picture().devicePixelRatio() == 1.0

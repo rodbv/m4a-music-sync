@@ -159,6 +159,7 @@ class Skin(QWidget):
         super().__init__()
         self.view, self.covers = view, covers
         self.background = None  # Picture of what does not move.
+        self.background_place = None  # Size of the window and scale of the screen for it.
         self.player_place = None  # Transform and body of the last drawing of the player.
         self.setMouseTracking(True)
         self.words = QLineEdit(self)
@@ -337,10 +338,11 @@ class Skin(QWidget):
         text_in(p, status.adjusted(left, 0, -EDGE, 0), RIGHT, detail, self.title_font, color)
 
     def background_picture(self):
-        size = self.size() * self.devicePixelRatioF()
-        if self.background is None or self.background.size() != size:
-            self.background = QPixmap(size)
-            self.background.setDevicePixelRatio(self.devicePixelRatioF())
+        size, scale = self.size(), self.devicePixelRatioF()
+        if self.background is None or self.background_place != (size, scale):
+            self.background_place = size, scale
+            self.background = QPixmap(size * scale)
+            self.background.setDevicePixelRatio(scale)
             p = QPainter(self.background)
             smooth(p)
             self.paint_background(p, self.width(), self.height())
