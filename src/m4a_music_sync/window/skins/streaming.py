@@ -6,6 +6,7 @@ from PySide6.QtGui import QColor, QLinearGradient
 from m4a_music_sync.states import STAGES, State
 from m4a_music_sync.window.skins.base import (
     CENTER,
+    LEFT,
     RIGHT,
     Black,
     Bold,
@@ -25,6 +26,7 @@ class Streaming(Skin):
     song_height = 70
     scroll_color = "#3a3a52"
     message_color = LIME
+    version_align = LEFT
 
     def style_sheet(self):
         return f"""

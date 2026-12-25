@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QScrollArea, QWidg
 
 from m4a_music_sync.links import clean_link, video_id_in
 from m4a_music_sync.states import State
+from m4a_music_sync.updates import current_version
 from m4a_music_sync.window.skins.wheel import control_at
 from m4a_music_sync.window.view_model import ORDERS
 
@@ -121,6 +122,7 @@ class Skin(QWidget):
     scroll_color = "#555566"
     message_color = "white"
     capitals = False  # Of the text on the buttons.
+    version_align = RIGHT
 
     start = Signal(str)
     download = Signal(str)
@@ -147,6 +149,10 @@ class Skin(QWidget):
         self.skins = QPushButton(self.case("Skins"), self)
         self.options = QPushButton(self.case("Opções"), self)
         self.message = QLabel(self)
+        self.version = QLabel(f"v{current_version()}", self)
+        self.version.setObjectName("version")
+        self.version.setAlignment(self.version_align)
+        self.version.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.kind = QPushButton(self)
         self.kind.setObjectName("kind")
         self.kind.setToolTip(
@@ -190,6 +196,7 @@ class Skin(QWidget):
             self.style_sheet()
             + f"""
             QLabel {{ color: {self.message_color}; font: 700 15px "Fira Sans" }}
+            #version {{ color: rgba(255, 255, 255, 100); font: 500 11px "Fira Sans" }}
             #songs, #songs > QWidget, #songs > QWidget > QWidget {{
                 background: transparent; border: none }}
             QScrollBar:vertical {{ background: transparent; width: 10px }}
@@ -261,6 +268,7 @@ class Skin(QWidget):
 
     def resizeEvent(self, _):
         self.place(self.width(), self.height())
+        self.put(self.version, 24, self.height() - 17, self.width() - 48, 15)
         self.songs.fit(self.scroll.width() - 12)
 
     def paintEvent(self, _):

@@ -5,6 +5,7 @@ from window_tools import LINK, SONG, fake_download, wait
 
 from m4a_music_sync.settings import Settings
 from m4a_music_sync.song import Song
+from m4a_music_sync.updates import current_version
 from m4a_music_sync.window.skins import SKINS, m2
 
 
@@ -174,3 +175,12 @@ def test_buttons_do_not_cover_each_other_in_the_smallest_window(window, skin):
         assert button.isVisible()
         for other in buttons[number + 1 :]:
             assert not button.geometry().intersects(other.geometry())
+
+
+@pytest.mark.parametrize("skin", SKINS)
+def test_every_skin_shows_the_version(window, skin):
+    window.use_skin(skin)
+    window.show()
+    label = window.currentWidget().version
+    assert label.isVisible()
+    assert label.text() == f"v{current_version()}"
