@@ -2,10 +2,9 @@
 
 import subprocess
 import tempfile
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 
 from m4a_music_sync import tagging
-from m4a_music_sync.library import next_track_number
 from m4a_music_sync.song import from_youtube, improve_with_deezer, with_clean_names
 from m4a_music_sync.youtube import DownloadFailed, YouTubeBlocked
 
@@ -19,8 +18,6 @@ class Result:
 
 
 def save_song(youtube, video_id, song, music_folder, on_fraction):
-    if not song.track:
-        song = replace(song, track=next_track_number(music_folder / song.folder))
     with tempfile.TemporaryDirectory() as temp:
         audio = youtube.download(video_id, temp, on_fraction)
         on_fraction(1)

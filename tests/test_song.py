@@ -29,7 +29,7 @@ def fake_deezer(duration):
 
 def test_deezer_match_gives_album_cover_and_track():
     song = improve_with_deezer(Song("CODA", "BLOODY STREAM", "CODA", 262), fake_deezer(260))
-    assert song.path == "Coda/Bloody Stream/03 - Bloody Stream.m4a"
+    assert song.path == "Coda/Bloody Stream/Coda - Bloody Stream.m4a"
     assert song.cover_url == "http://cover"
 
 

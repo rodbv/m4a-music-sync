@@ -35,8 +35,9 @@ def write_tagged(audio, cover, song, destination):
         "album_artist": song.artist,
         "album": song.album,
         "title": song.title,
-        "track": song.track,
     }
+    if song.track:
+        tags["track"] = song.track
     inputs = ["-i", audio, *(["-i", cover] if cover else [])]
     streams = ["-map", "0:a"]
     if cover:

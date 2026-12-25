@@ -66,7 +66,7 @@ The app keeps `settings.json` in `~/.config/m4a-music-sync` on Linux and in
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `music_folder` | `~/Music` | where the songs are saved on the PC, as `Artist/Album/NN - Title.m4a` |
+| `music_folder` | `~/Music` | where the songs are saved on the PC, as `Artist/Album/Artist - Title.m4a` |
 | `player_folder` | empty | songs folder on the player, for example `E:/Music` |
 | `player_label` | `null` | label of the player's drive on Windows, where the letter can change. The app fills it when you choose the folder |
 | `playlist` | empty | the saved playlist |

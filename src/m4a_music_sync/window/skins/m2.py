@@ -18,8 +18,8 @@ def clock_text(seconds):
 
 
 def file_name(track):
-    """The name that the player shows. The download chooses the number when Deezer has none."""
-    return PurePosixPath(track.path).name.removeprefix("00 - ") or f"{track.title}.m4a"
+    """The name that the player shows."""
+    return PurePosixPath(track.path).name or f"{track.title}.m4a"
 
 
 def fit_m2(area):

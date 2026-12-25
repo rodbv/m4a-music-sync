@@ -97,7 +97,7 @@ class ViewModel:
         self.stages[stage] = done / total if total else 1.0
 
     def update_copy(self, name, done, total):
-        """`name` is the file at work, as Artist/Album/NN - Title.m4a."""
+        """`name` is the file at work, as Artist/Album/Artist - Title.m4a."""
         self.update_stage("copy", done, total)
         # Another version in the search results can have the same path.
         track = next(

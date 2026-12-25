@@ -39,7 +39,7 @@ class Song:
 
     @property
     def path(self):
-        return f"{self.folder}/{self.track:02d} - {file_name(self.title)}.m4a"
+        return f"{self.folder}/{file_name(self.artist)} - {file_name(self.title)}.m4a"
 
 
 def channel_name(info):

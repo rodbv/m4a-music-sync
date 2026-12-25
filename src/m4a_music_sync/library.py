@@ -20,8 +20,12 @@ def write_json(path, data):
 
 
 def keys_of(path):
-    """Song keys of an Artist/Album/NN - Title.m4a file."""
-    return song_keys(path.parent.parent.name, re.sub(r"^\d+ - ", "", path.stem))
+    """Song keys of an Artist/Album/Artist - Title.m4a file, or NN - Title.m4a."""
+    artist = path.parent.parent.name
+    title = path.stem.removeprefix(f"{artist} - ")
+    if title == path.stem:
+        title = re.sub(r"^\d+ - ", "", title)
+    return song_keys(artist, title)
 
 
 def songs_in(folder):
@@ -32,11 +36,6 @@ def find_song(folders, keys):
     """The file of a song in Artist/Album folders, or None."""
     files = (path for folder in folders for path in Path(folder).glob("*/*/*.m4a"))
     return next((path for path in files if keys_of(path) & keys), None)
-
-
-def next_track_number(album_folder):
-    names = (path.name for path in Path(album_folder).glob("*.m4a"))
-    return max((int(m[1]) for name in names if (m := re.match(r"(\d+) - ", name))), default=0) + 1
 
 
 class VideoHistory:

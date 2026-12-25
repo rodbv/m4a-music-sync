@@ -158,7 +158,7 @@ def test_result_shows_the_file_as_the_download_names_it(window):
     window.view.show_result("abc", "Coda - GREAT DAYS (Official Video) [4K]", SONG)
     track = window.view.hero
     assert track.title == "Coda - GREAT DAYS (Official Video) [4K]"
-    assert m2.file_name(track) == "01 - Great Days.m4a"
+    assert m2.file_name(track) == "Coda - Great Days.m4a"
 
 
 def test_copy_does_not_change_a_result_with_the_same_file(window):
@@ -390,7 +390,7 @@ def test_downloaded_song_plays_from_the_file(window, media, tmp_path):
     file.write_text("audio")
     window.view.update_song("abc", None, "on_player")
     press(window, *PLAY)
-    assert media.calls == ["01 - Great Days.m4a", "play"]
+    assert media.calls == ["Coda - Great Days.m4a", "play"]
 
 
 def test_another_song_on_the_player_stops_the_sound(window, media):

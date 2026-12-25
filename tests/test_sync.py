@@ -1,6 +1,7 @@
 import pytest
 
-from m4a_music_sync.library import VideoHistory, next_track_number, songs_in
+from m4a_music_sync.library import VideoHistory, songs_in
+from m4a_music_sync.song import Song
 from m4a_music_sync.sync import sync
 from m4a_music_sync.youtube import DownloadFailed, YouTubeBlocked
 
@@ -56,8 +57,9 @@ def test_another_video_of_the_same_song_is_repeated(run):
     assert (len(result.new), len(result.repeated)) == (1, 1)
 
 
-def test_song_already_on_the_player_is_repeated(run, tmp_path):
-    add_file(tmp_path / "player", "Coda/Great Days/01 - Great Days.m4a")
+@pytest.mark.parametrize("name", ["Coda - Great Days.m4a", "01 - Great Days.m4a"])
+def test_song_already_on_the_player_is_repeated(run, tmp_path, name):
+    add_file(tmp_path / "player", f"Coda/Great Days/{name}")
     assert run({"a": "Great Days"}, songs_in(tmp_path / "player")).new == []
 
 
@@ -72,6 +74,7 @@ def test_youtube_blocked_stops_the_run(run):
     assert result.blocked and result.new == []
 
 
-def test_next_track_number_follows_the_highest(tmp_path):
-    add_file(tmp_path, "04 - Chase.m4a")
-    assert next_track_number(tmp_path) == 5
+def test_artist_with_a_character_not_allowed_in_files_is_recognized(tmp_path):
+    song = Song("AC/DC", "T.N.T.", "High Voltage")
+    add_file(tmp_path, song.path)
+    assert songs_in(tmp_path) & song.keys
