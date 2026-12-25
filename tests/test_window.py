@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from window_tools import SONG, fake_download, run, unplug, wait
 
 from m4a_music_sync.drives import EjectFailed
-from m4a_music_sync.library import count_songs
+from m4a_music_sync.library import list_songs
 from m4a_music_sync.sync import Result
 from m4a_music_sync.window.view_model import ViewModel
 from m4a_music_sync.youtube import DownloadFailed
@@ -272,7 +272,7 @@ def test_song_count_includes_other_formats_and_grows_after_a_copy(window, tmp_pa
     folder.mkdir()
     for name in ("Limelight.mp3", "YYZ.M4A", "._YYZ.m4a", "cover.jpg"):
         (folder / name).write_text("x")
-    window.controller.count_songs()
+    window.controller.list_songs()
     for _ in range(3):
         wait(window)
     assert window.view.storage[0] == "2 músicas"
@@ -286,22 +286,22 @@ def test_song_count_includes_other_formats_and_grows_after_a_copy(window, tmp_pa
 
 
 @pytest.fixture
-def slow_count(monkeypatch):
-    """A count that reads the files at its start and then needs time, as on a USB drive."""
+def slow_list(monkeypatch):
+    """A list that reads the files at its start and then needs time, as on a USB drive."""
 
-    def count(folder, cancelled):
-        songs = count_songs(folder)
+    def slow(folder, cancelled):
+        songs = list_songs(folder)
         for _ in range(50):
             if cancelled():
                 return None
             time.sleep(0.01)
         return songs
 
-    monkeypatch.setattr("m4a_music_sync.window.workers.count_songs", count)
+    monkeypatch.setattr("m4a_music_sync.window.workers.list_songs", slow)
 
 
-def test_copy_during_a_count_starts_a_new_count(window, tmp_path, slow_count):
-    window.controller.count_songs()
+def test_copy_during_a_count_starts_a_new_count(window, tmp_path, slow_list):
+    window.controller.list_songs()
     fake_download(window, tmp_path)
     run(window)
     for _ in range(3):
@@ -309,13 +309,13 @@ def test_copy_during_a_count_starts_a_new_count(window, tmp_path, slow_count):
     assert window.view.storage[0] == "1 música"
 
 
-def test_eject_cancels_a_count_and_a_failed_eject_counts_again(window, monkeypatch, slow_count):
+def test_eject_cancels_a_count_and_a_failed_eject_counts_again(window, monkeypatch, slow_list):
     def fail(player):
         raise EjectFailed
 
     monkeypatch.setattr("m4a_music_sync.window.workers.eject", fail)
-    window.controller.count_songs()
-    window.view.song_count = None
+    window.controller.list_songs()
+    window.view.player_songs = None
     started = time.monotonic()
     window.controller.eject()
     assert time.monotonic() - started < 0.2

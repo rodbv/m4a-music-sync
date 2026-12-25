@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from m4a_music_sync.naming import names_in
+from m4a_music_sync.naming import names_in, names_on_player, plain
 from m4a_music_sync.states import STAGES, Order, SearchIn, SoundState, Stage, State
 
 STATES = {
@@ -16,6 +16,7 @@ STATES = {
     State.FAILED: "falhou",
     State.COPYING: "copiando",
     State.ON_PLAYER: "no player",
+    State.STORED: "tocar",
 }
 ORDERS = {
     Order.RELEVANCE: "Relevantes",
@@ -26,6 +27,7 @@ SEARCHES = {
     SearchIn.SONGS: "YT Music",
     SearchIn.VIDEOS: "YouTube",
     SearchIn.PLAYLISTS: "Playlists",
+    SearchIn.PLAYER: "No player",
 }
 AT_WORK = {State.DOWNLOADING, State.PROCESSING, State.COPYING}
 UNFINISHED = {State.WAITING, State.DOWNLOADING, State.PROCESSING}
@@ -37,6 +39,7 @@ class Track:
     artist: str = ""
     cover_url: str = ""
     path: str = ""
+    file: str = ""  # Only of a song in the list of the player: where to read it.
     video_id: str = ""
     duration: int = 0
     rank: int = 0  # Place in the search results.
@@ -71,7 +74,10 @@ class ViewModel:
         self.player_connected = False
         self.ejecting = False
         self.free_space = ""
-        self.song_count = None  # Of the connected player, None until the count ends.
+        self.player_songs = None  # Of the connected player, None until the list is ready.
+        self.player_filter = ""
+        self.filtered_songs = []  # The songs of the player that have the words of the filter.
+        self._player_tracks = {}  # By file, also after the player leaves.
         self.songs_waiting = 0
         self.songs_copied = 0  # Since the start of the queue, or since the connection.
         self.problem = ""  # Why the last work stopped. A search does not remove it.
@@ -155,6 +161,57 @@ class ViewModel:
         ]
         self.tracks = found + self.tracks
 
+    @property
+    def shows_player(self):
+        return self.search_in == SearchIn.PLAYER
+
+    @property
+    def shown(self):
+        """The songs of the list in the window."""
+        return self.filtered_songs if self.shows_player else self.tracks
+
+    def show_player_songs(self, folder, files):
+        """A song that was in the list before keeps its track, with what the app read from it."""
+        songs = []
+        for file in files:
+            path = file.relative_to(folder)
+            if str(file) not in self._player_tracks:
+                artist, title = names_on_player(path)
+                self._player_tracks[str(file)] = Track(
+                    title, artist, path=path.as_posix(), file=str(file), state=State.STORED
+                )
+            songs.append(self._player_tracks[str(file)])
+        self.player_songs = sorted(songs, key=lambda song: (plain(song.artist), plain(song.title)))
+        self.filter_player(self.player_filter)
+
+    def forget_player_songs(self):
+        self.player_songs, self.filtered_songs = None, []
+        if self.selected and self.selected.file:
+            self.selected = None
+
+    def filter_player(self, words):
+        """Show the songs that have all the words, in the artist or in the title."""
+        self.player_filter = words
+        parts = [plain(word) for word in words.split()]
+        self.filtered_songs = [
+            song
+            for song in self.player_songs or ()
+            if all(part in plain(f"{song.artist} {song.title}") for part in parts)
+        ]
+
+    @property
+    def player_hint(self):
+        """Why the list of the player is empty."""
+        if not self.player_connected:
+            return "Conecte o player para ver as músicas dele"
+        if self.player_songs is None:
+            return "Lendo as músicas do player..."
+        return "Nenhuma música com esse nome" if self.player_songs else "O player está vazio"
+
+    def label(self, track):
+        plays = track is self.sound_track and self.sound == SoundState.PLAYING
+        return "pausar" if plays and track.state == State.STORED else track.label()
+
     def use_next_order(self):
         orders = list(ORDERS)
         self.order = orders[(orders.index(self.order) + 1) % len(orders)]
@@ -221,7 +278,7 @@ class ViewModel:
     def hero(self):
         """The song to show large: the one the user clicked, the one that plays or is at work."""
         playing = self.sound_track if self.sound != SoundState.STOPPED else None
-        return self.selected or playing or self.current or (self.tracks[0] if self.tracks else None)
+        return self.selected or playing or self.current or next(iter(self.shown), None)
 
     @property
     def can_eject(self):
@@ -238,7 +295,7 @@ class ViewModel:
     @property
     def storage(self):
         """The songs and the free space of the connected player, one per line."""
-        count = "" if self.song_count is None else songs_text(self.song_count)
+        count = "" if self.player_songs is None else songs_text(len(self.player_songs))
         return [line for line in (count, self.free_space) if line]
 
     @property

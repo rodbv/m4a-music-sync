@@ -21,6 +21,7 @@ class State(StrEnum):
     FAILED = "failed"
     COPYING = "copying"
     ON_PLAYER = "on_player"
+    STORED = "stored"  # In the list of all the songs of the player.
 
 
 class Order(StrEnum):
@@ -37,6 +38,7 @@ class SearchIn(StrEnum):
     SONGS = "songs"  # Published songs, from YouTube Music.
     VIDEOS = "videos"  # All of YouTube.
     PLAYLISTS = "playlists"  # Playlists and albums.
+    PLAYER = "player"  # The songs of the connected player, without YouTube.
 
 
 class SoundState(StrEnum):

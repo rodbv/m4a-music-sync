@@ -22,6 +22,7 @@ The texts of the app are in Brazilian Portuguese.
 - Names, album, track number and square cover from Deezer, when it has the same song.
 - No repeated songs: the app compares the songs on the PC, on the player and in the history.
 - Automatic copy when the player is connected, with a clear sign when it is safe to eject.
+- See, filter and play all the songs of the connected player.
 - Number of songs and free space of the player, always visible on its drawing.
 - Nothing is deleted from the player.
 
@@ -60,6 +61,7 @@ player yet.
 2. Type the name of a song and press `Buscar`. The tabs choose where to search: `YT Music` has only
    published songs, `YouTube` has everything, also covers of fans, and `Playlists` has playlists and
    albums. `Abrir` shows the songs of a playlist, and `Baixar todas` downloads the new ones.
+   `No player` lists the songs of the connected player: type to filter them, and press `Tocar`.
 3. Click a song to see how it will look on the player. The wheel of the drawing plays it and changes
    to the next one, and the blue bar jumps to another point. A song that is not downloaded takes
    about 10 seconds to start.

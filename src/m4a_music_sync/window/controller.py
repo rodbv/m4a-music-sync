@@ -7,8 +7,8 @@ from PySide6.QtCore import QObject, QTimer
 from m4a_music_sync.drives import free_space
 from m4a_music_sync.states import SearchIn, Stage, State
 from m4a_music_sync.window.workers import (
-    CountWorker,
     EjectWorker,
+    ListWorker,
     SearchWorker,
     SyncWorker,
 )
@@ -23,12 +23,12 @@ class Controller(QObject):
     def __init__(self, session, view, parent=None):
         super().__init__(parent)
         self.session, self.view = session, view
-        self.worker = self.search_worker = self.counter = None
+        self.worker = self.search_worker = self.lister = None
         self.closed = False
         self.last_words = None
         self.playlists = []  # The last ones that a search found.
-        self.counting = self.count_again = False
-        self.counted_player = None
+        self.listing = self.list_again = False
+        self.listed_player = None
         self.copy_failed = False
         self.totals = Counter()  # Of all the songs since the user started the queue.
         self.served_player = None  # The connected player that already had its copy.
@@ -48,40 +48,42 @@ class Controller(QObject):
         self.view.songs_waiting = len(self.session.to_copy.items)
         if not player:
             self.view.copied, self.view.free_space = False, ""
-            self.view.song_count = self.counted_player = None
+            self.view.forget_player_songs()
+            self.listed_player = None
             self.served_player = None
             return
         self.view.free_space = free_space(player)
-        if player != self.counted_player:
-            self.view.song_count, self.counted_player = None, player
-            self.count_songs()
+        if player != self.listed_player:
+            self.view.forget_player_songs()
+            self.listed_player = player
+            self.list_songs()
         # A failed copy waits for a new connection, so it does not repeat every two seconds.
         waiting = self.session.to_copy.items and player != self.served_player
         if waiting and not self.view.running:
             self.view.songs_copied = 0
             self.start()
 
-    def count_songs(self):
-        """Count now, or after the count at work, which can miss the newest songs."""
-        self.count_again = True
-        if self.counting:
-            self.counter.cancel.set()
+    def list_songs(self):
+        """List now, or after the list at work, which can miss the newest songs."""
+        self.list_again = True
+        if self.listing:
+            self.lister.cancel.set()
         elif not self.closed and not self.view.ejecting and (player := self.session.player()):
-            self.counting, self.count_again = True, False
-            self.counter = CountWorker(self.session, player)
-            self.counter.counted.connect(self.on_counted)
-            self.counter.finished.connect(self.on_count_finished)
-            self.counter.start()
+            self.listing, self.list_again = True, False
+            self.lister = ListWorker(self.session, player)
+            self.lister.listed.connect(self.on_listed)
+            self.lister.finished.connect(self.on_list_finished)
+            self.lister.start()
 
-    def on_count_finished(self):
-        self.counter.wait()
-        self.counting = False
-        if self.count_again:
-            self.count_songs()
+    def on_list_finished(self):
+        self.lister.wait()
+        self.listing = False
+        if self.list_again:
+            self.list_songs()
 
-    def on_counted(self, count):
-        if self.view.player_connected:
-            self.view.song_count = count
+    def on_listed(self, player, files):
+        if player == self.listed_player:
+            self.view.show_player_songs(player, files)
 
     def search(self, words):
         """Show what YouTube finds. The downloads and the copy continue."""
@@ -107,7 +109,12 @@ class Controller(QObject):
                 self.close_playlist()
             return
         settings = self.session.settings
-        settings.search_in = self.view.search_in = SearchIn(place)
+        self.view.selected, self.view.notice = None, ""
+        self.view.search_in = SearchIn(place)
+        # The app opens with a search, and the results stay for the return from the player.
+        if place in (SearchIn.PLAYER, settings.search_in):
+            return
+        settings.search_in = self.view.search_in
         settings.save(self.session.settings_path)
         if self.last_words:
             self.search(self.last_words)
@@ -185,10 +192,10 @@ class Controller(QObject):
         player = self.session.player()
         if player and not self.view.running:
             self.view.ejecting = True
-            if self.counting:
+            if self.listing:
                 # The system refuses to eject a drive in use.
-                self.count_songs()
-                self.counter.wait()
+                self.list_songs()
+                self.lister.wait()
             worker = EjectWorker(self.session, player)
             worker.ejected.connect(self.on_ejected)
             self.set_problem("")
@@ -218,13 +225,13 @@ class Controller(QObject):
             return False
         self.closed = True
         self.watch.stop()
-        if self.counter:
-            self.counter.cancel.set()
+        if self.lister:
+            self.lister.cancel.set()
         self.queue.clear()
         return True
 
     def wait(self):
-        for worker in (self.worker, self.search_worker, self.counter):
+        for worker in (self.worker, self.search_worker, self.lister):
             if worker:
                 worker.wait()
 
@@ -241,7 +248,7 @@ class Controller(QObject):
 
     def on_copy_finished(self, count):
         self.view.finish_copy(count)
-        self.count_songs()
+        self.list_songs()
         if self.copy_failed:
             # The copy worked now. The problem of a download must stay visible.
             if self.view.notice == self.view.problem:
@@ -315,5 +322,5 @@ class Controller(QObject):
             self.start_next()
         else:
             self.look_for_player()
-            if self.count_again:
-                self.count_songs()
+            if self.list_again:
+                self.list_songs()

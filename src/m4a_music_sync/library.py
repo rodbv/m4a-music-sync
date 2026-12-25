@@ -15,15 +15,19 @@ def song_files(folder):
     return Path(folder).glob("*/*/*.m4a")
 
 
-def count_songs(folder, cancelled=lambda: False):
-    """All the songs, also the ones that another program copied. None after a cancel."""
-    count = 0
+def list_songs(folder, cancelled=lambda: False):
+    """All the songs, also the ones that another program copied. None after a cancel.
+
+    It reads only the names of the files, because a USB drive is slow.
+    """
+    songs = []
     for file in Path(folder).rglob("*"):
         if cancelled():
             return None
         # macOS leaves a hidden file with the same extension next to each song.
-        count += file.suffix.lower() in AUDIO and file.name[0] != "."
-    return count
+        if file.suffix.lower() in AUDIO and file.name[0] != ".":
+            songs.append(file)
+    return songs
 
 
 def songs_in(folder):

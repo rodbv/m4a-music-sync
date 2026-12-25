@@ -96,9 +96,23 @@ def names_in(path):
     return artist, re.sub(r"^\d+ - ", "", path.stem)
 
 
+def names_on_player(path):
+    """Artist and title of any song of the player, also one that another program copied."""
+    path = PurePath(path)
+    if len(path.parts) == 3:
+        return names_in(path)
+    name = re.sub(r"^\d+ ?[-.] ", "", path.stem)  # Number of the track in the album.
+    artist, dash, title = name.partition(" - ")
+    return (artist, title) if dash else (path.parent.name, name)
+
+
 def key(text):
+    """Letters and digits only, without the words that do not change the recording."""
+    return plain(SAME_RECORDING.sub("", text))
+
+
+def plain(text):
     """Letters and digits only, in any script, so spelling differences do not matter."""
-    text = SAME_RECORDING.sub("", text)
     text = unicodedata.normalize("NFKD", text.casefold())
     # Only Latin accents are dropped: in Japanese the marks change the letter.
     text = unicodedata.normalize("NFC", re.sub(r"[\u0300-\u036f]", "", text))

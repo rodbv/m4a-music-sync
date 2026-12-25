@@ -172,6 +172,7 @@ class Garden(Skin):
         return {
             State.FOUND: ("white", "#066b33"),
             State.PLAYLIST: ("white", "#066b33"),
+            State.STORED: ("white", "#066b33"),
             State.FAILED: (RED, INK),
             State.READY: (GOLD, INK),
             State.ON_PLAYER: (GOLD, INK),

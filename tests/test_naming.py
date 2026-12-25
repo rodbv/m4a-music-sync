@@ -2,7 +2,15 @@ from pathlib import PurePath
 
 import pytest
 
-from m4a_music_sync.naming import file_name, key, names_in, song_keys, song_path, title_case
+from m4a_music_sync.naming import (
+    file_name,
+    key,
+    names_in,
+    names_on_player,
+    song_keys,
+    song_path,
+    title_case,
+)
 
 
 @pytest.mark.parametrize(
@@ -57,3 +65,18 @@ def test_long_japanese_names_fit_in_a_linux_file_name(artist, title):
     path = PurePath(song_path(artist, title, title)).with_suffix(".part")
     assert max(len(part.encode()) for part in path.parts) <= 255
     assert names_in(path)[1].startswith("い" * 40)
+
+
+@pytest.mark.parametrize(
+    ("path", "names"),
+    [
+        ("Rush/Moving Pictures/Rush - YYZ.m4a", ("Rush", "YYZ")),
+        ("Rush/Moving Pictures/03 - YYZ.m4a", ("Rush", "YYZ")),
+        ("Rock/Rush - YYZ.mp3", ("Rush", "YYZ")),
+        ("Rush/03 - YYZ.mp3", ("Rush", "YYZ")),
+        ("Rush/03. YYZ.mp3", ("Rush", "YYZ")),
+        ("99 Luftballons.mp3", ("", "99 Luftballons")),
+    ],
+)
+def test_names_of_songs_that_another_program_copied(path, names):
+    assert names_on_player(path) == names
