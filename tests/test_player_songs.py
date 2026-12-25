@@ -7,8 +7,8 @@ import wave
 
 import mutagen
 import pytest
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QImage
+from PySide6.QtCore import QBuffer, QPoint, Qt
+from PySide6.QtGui import QColor, QImage
 from PySide6.QtMultimedia import QMediaPlayer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMenu
@@ -552,6 +552,58 @@ def test_editor_fills_the_fields_with_the_chosen_song(app, monkeypatch):
     editor.album.setText("")
     editor.accept()
     assert editor.song == Song("Beyoncé", "Sorry", "Beyoncé", 232, "https://example/cover", 4)
+
+
+def picture(color):
+    image, content = QImage(40, 40, QImage.Format.Format_RGB32), QBuffer()
+    image.fill(QColor(color))
+    image.save(content, "PNG")
+    return content.data().data()
+
+
+@pytest.fixture
+def editor(app, monkeypatch):
+    """Its search finds the current cover, in another size, and two other ones."""
+    covers = [("https://x/red", picture("#f80000")), ("https://x/blue", picture("blue"))]
+    covers += [("https://x/blue2", picture("#0000fa")), ("https://x/green", picture("green"))]
+    monkeypatch.setattr("m4a_music_sync.window.editor.find_covers", lambda *_: covers)
+    return Editor(Song("Beyonce", "Sory", "L"), picture("red"))
+
+
+def press_next(editor):
+    editor.after.click()
+    editor.finder.wait()
+    QApplication.processEvents()
+    return editor.song.cover_url
+
+
+def test_next_shows_the_different_covers_and_previous_returns_to_the_first(editor):
+    assert not editor.before.isEnabled()
+    assert press_next(editor) == "https://x/blue"
+    assert editor.count.text() == "2 de 3"
+    assert press_next(editor) == "https://x/green"
+    assert not editor.after.isEnabled()
+    editor.before.click()
+    editor.before.click()
+    editor.accept()
+    assert editor.song == Song("Beyonce", "Sory", "L")
+
+
+def test_covers_are_searched_again_after_a_change_of_the_names(editor, monkeypatch):
+    press_next(editor)
+    press_next(editor)
+    white = [("https://x/white", picture("white"))]
+    monkeypatch.setattr("m4a_music_sync.window.editor.find_covers", lambda *_: white)
+    editor.title.setText("Sorry")
+    assert editor.after.isEnabled()
+    assert press_next(editor) == "https://x/white"
+    assert editor.count.text() == "4 de 4"
+
+
+def test_no_other_cover_keeps_the_current_one(editor, monkeypatch):
+    monkeypatch.setattr("m4a_music_sync.window.editor.find_covers", lambda *_: [])
+    assert press_next(editor) == ""
+    assert editor.problem.text() == "Não achei outra capa"
 
 
 def test_editor_needs_a_title_and_an_artist(app):
