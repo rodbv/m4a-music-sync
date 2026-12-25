@@ -17,6 +17,7 @@ ACRONYMS = frozenset(
     """.split()
 )
 FIXED_WORDS = {"JOJO": "JoJo"}
+MAX_FILE_NAME = 255  # Bytes on Linux. A Japanese character has three.
 WINDOWS_RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.IGNORECASE)
 BRACKETS = re.compile(r"(\([^)]*\)|\[[^\]]*\]|～[^～]*～|~[^~]*~)")
 SAME_RECORDING = re.compile(
@@ -68,9 +69,10 @@ def title_case(text):
     return "".join(parts)
 
 
-def file_name(text):
+def file_name(text, max_bytes=240):
     """Make text safe as one file or folder name on FAT and Windows."""
-    text = re.sub(r'[/\\:*?"<>|\x00-\x1f]', "_", text)[:100].strip().rstrip(". ")
+    text = re.sub(r'[/\\:*?"<>|\x00-\x1f]', "_", text)[:100]
+    text = text.encode()[:max_bytes].decode(errors="ignore").strip().rstrip(". ")
     if WINDOWS_RESERVED.fullmatch(text):
         text = "_" + text
     return text or "_"
@@ -78,18 +80,20 @@ def file_name(text):
 
 def song_path(artist, album, title):
     """Where a song is inside a music folder. `names_in` does the opposite."""
-    artist = file_name(artist)
-    return f"{artist}/{file_name(album)}/{artist} - {file_name(title)}.m4a"
+    artist = file_name(artist, max_bytes=120)
+    title = file_name(title, MAX_FILE_NAME - len(f"{artist} - .part".encode()))
+    return f"{artist}/{file_name(album)}/{artist} - {title}.m4a"
 
 
 def names_in(path):
     """Artist and title of a song file. Older files have NN - Title.m4a as the name."""
     path = PurePath(path)
     artist = path.parent.parent.name
-    title = path.stem.removeprefix(f"{artist} - ")
-    if title == path.stem:
-        title = re.sub(r"^\d+ - ", "", title)
-    return artist, title
+    prefix = f"{artist} - "
+    # FAT and Windows keep the folder QUEEN when a song of Queen arrives.
+    if path.stem[: len(prefix)].casefold() == prefix.casefold():
+        return artist, path.stem[len(prefix) :]
+    return artist, re.sub(r"^\d+ - ", "", path.stem)
 
 
 def key(text):

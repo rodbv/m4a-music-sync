@@ -1,6 +1,8 @@
+from pathlib import PurePath
+
 import pytest
 
-from m4a_music_sync.naming import file_name, key, song_keys, title_case
+from m4a_music_sync.naming import file_name, key, names_in, song_keys, song_path, title_case
 
 
 @pytest.mark.parametrize(
@@ -43,3 +45,15 @@ def test_one_artist_in_common_is_enough_to_be_the_same_song():
     on_player = song_keys("Karen Aoki, ハセガワダイスケ", "Great Days")
     assert on_player & song_keys("Karen Aoki / Daisuke Hasegawa", "Great Days")
     assert not on_player & song_keys("Daisuke Hasegawa", "Great Days")
+
+
+def test_song_in_a_folder_with_other_capitals_keeps_its_names():
+    path = "QUEEN/Jazz/Queen - Bohemian Rhapsody.m4a"
+    assert names_in(path) == ("QUEEN", "Bohemian Rhapsody")
+
+
+@pytest.mark.parametrize(("artist", "title"), [("あ" * 16, "い" * 70), ("あ" * 100, "い" * 100)])
+def test_long_japanese_names_fit_in_a_linux_file_name(artist, title):
+    path = PurePath(song_path(artist, title, title)).with_suffix(".part")
+    assert max(len(part.encode()) for part in path.parts) <= 255
+    assert names_in(path)[1].startswith("い" * 40)
