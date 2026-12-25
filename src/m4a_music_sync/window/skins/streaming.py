@@ -45,13 +45,15 @@ class Streaming(Skin):
     def __init__(self, view, covers):
         super().__init__(view, covers)
         self.go.setStyleSheet(f"QPushButton {{ background: {PURPLE} }}")
-        self.playlist.setStyleSheet(f"QPushButton:enabled {{ background: {LIME}; color: {DARK} }}")
+        self.stop_button.setStyleSheet(
+            f"QPushButton:enabled {{ background: {LIME}; color: {DARK} }}"
+        )
 
     def place(self, w, h):
-        self.put(self.playlist, 22, 142, 206, 46)
+        self.put(self.stop_button, 22, 142, 206, 46)
         self.put(self.skins, 22, 200, 98, 46)
         self.put(self.options, 130, 200, 98, 46)
-        self.put(self.link, 280, 26, w - 280 - 144, 46)
+        self.put(self.words, 280, 26, w - 280 - 144, 46)
         self.put(self.go, w - 130, 26, 106, 46)
         self.put(self.message, 282, 72, w - 300, 22)
         self.put(self.eject_button, 38, h - 60, 174, 30)
@@ -129,7 +131,7 @@ class Streaming(Skin):
         color = {State.FAILED: "#ff5c7a", State.READY: LIME, State.ON_PLAYER: LIME}.get(
             track.state, "#a99cff" if track.at_work else "#6b6b80"
         )
-        if track.state == State.FOUND:
+        if track.state in (State.FOUND, State.PLAYLIST):
             button = self.download_button(area)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(PURPLE))

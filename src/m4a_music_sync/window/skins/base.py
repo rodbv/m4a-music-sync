@@ -4,11 +4,10 @@ from PySide6.QtCore import QPointF, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPolygonF
 from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QScrollArea, QWidget
 
-from m4a_music_sync.links import clean_link, video_id_in
 from m4a_music_sync.states import State
 from m4a_music_sync.updates import current_version
 from m4a_music_sync.window.skins.wheel import control_at
-from m4a_music_sync.window.view_model import ORDERS
+from m4a_music_sync.window.view_model import ORDERS, SEARCHES
 
 Black = QFont.Weight.Black
 Bold = QFont.Weight.Bold
@@ -60,7 +59,7 @@ def smooth(p):
 
 
 HELP = (
-    "1. Digite o nome de uma música ou cole um link do YouTube",
+    "1. Digite o nome de uma música, ou mude para PLAYLISTS e busque uma",
     "2. Clique em uma música e aperte o play do player para ouvir",
     "3. Aperte BAIXAR nas músicas que você quer",
     "4. Conecte o player: as músicas vão para ele sozinhas",
@@ -91,7 +90,9 @@ class SongList(QWidget):
             area = self.area(index)
             if area.contains(event.position()):
                 button = self.skin.download_button(area)
-                if track.state == State.FOUND and button.contains(event.position()):
+                if track.state == State.PLAYLIST:
+                    self.skin.open_playlist.emit(track.video_id)
+                elif track.state == State.FOUND and button.contains(event.position()):
                     self.skin.download.emit(track.video_id)
                 else:
                     self.skin.select.emit(track)
@@ -124,13 +125,13 @@ class Skin(QWidget):
     capitals = False  # Of the text on the buttons.
     version_align = RIGHT
 
-    start = Signal(str)
+    search = Signal(str)
+    open_playlist = Signal(str)
     download = Signal(str)
     download_all = Signal()
     switch_search = Signal()
     select = Signal(object)
     control = Signal(str, float)  # Of the drawing of the player.
-    start_playlist = Signal()
     stop = Signal()
     choose_skin = Signal(QWidget)
     open_options = Signal()
@@ -141,11 +142,12 @@ class Skin(QWidget):
         self.view, self.covers = view, covers
         self.player_place = None  # Transform and body of the last drawing of the player.
         self.setMouseTracking(True)
-        self.link = QLineEdit(self)
-        self.link.setPlaceholderText("Nome da música ou link")
+        self.words = QLineEdit(self)
+        self.words.setPlaceholderText("Nome da música")
         self.go = QPushButton(self.case("Buscar"), self)
-        self.playlist = QPushButton(self.case("Baixar playlist"), self)
-        self.playlist.setToolTip("Baixa as músicas novas da playlist escolhida nas opções")
+        self.stop_button = QPushButton(self.case("Parar"), self)
+        self.stop_button.setObjectName("stop")
+        self.stop_button.hide()
         self.skins = QPushButton(self.case("Skins"), self)
         self.options = QPushButton(self.case("Opções"), self)
         self.message = QLabel(self)
@@ -156,7 +158,8 @@ class Skin(QWidget):
         self.kind = QPushButton(self)
         self.kind.setObjectName("kind")
         self.kind.setToolTip(
-            "YT Music: só músicas publicadas. YouTube: tudo, com covers e versões de fãs"
+            "YT Music: só músicas publicadas. YouTube: tudo, com covers e versões de fãs. "
+            "Playlists: playlists e álbuns"
         )
         self.kind.clicked.connect(self.switch_search)
         self.order = QPushButton(self)
@@ -171,7 +174,7 @@ class Skin(QWidget):
         self.eject_button.clicked.connect(self.eject)
         for button in (
             self.go,
-            self.playlist,
+            self.stop_button,
             self.skins,
             self.options,
             self.kind,
@@ -180,9 +183,9 @@ class Skin(QWidget):
             self.eject_button,
         ):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.link.returnPressed.connect(self.start_link)
-        self.go.clicked.connect(self.start_link)
-        self.playlist.clicked.connect(self.start_playlist_or_stop)
+        self.words.returnPressed.connect(self.search_words)
+        self.go.clicked.connect(self.search_words)
+        self.stop_button.clicked.connect(self.stop)
         self.skins.clicked.connect(lambda: self.choose_skin.emit(self.skins))
         self.options.clicked.connect(self.open_options)
 
@@ -209,15 +212,9 @@ class Skin(QWidget):
     def case(self, value):
         return value.upper() if self.capitals else value
 
-    def start_link(self):
-        if not self.view.searching and self.link.text().strip():
-            self.start.emit(self.link.text().strip())
-
-    def start_playlist_or_stop(self):
-        if self.view.running:
-            self.stop.emit()
-        else:
-            self.start_playlist.emit()
+    def search_words(self):
+        if not self.view.searching and self.words.text().strip():
+            self.search.emit(self.words.text().strip())
 
     def use_next_order(self):
         self.view.use_next_order()
@@ -225,20 +222,21 @@ class Skin(QWidget):
 
     def refresh(self):
         """Show the current state of the view model."""
-        link = clean_link(self.link.text())
-        action = "Buscar" if not link else "Baixar" if video_id_in(link) else "Abrir"
-        self.go.setText(self.case(action))
         self.message.setText(self.view.notice)
         self.go.setEnabled(not self.view.searching)
-        self.kind.setText(self.case("YT Music" if self.view.songs_only else "YouTube"))
+        place = "Voltar" if self.view.is_playlist else SEARCHES[self.view.search_in]
+        self.kind.setText(self.case(place))
         self.kind.setEnabled(not self.view.searching)
         results = self.view.results
         self.order.setText(self.case(ORDERS[self.view.order]))
         self.order.setVisible(len(results) > 1)
         self.all.setVisible(self.view.is_playlist and len(results) > 1)
         self.eject_button.setVisible(self.view.can_eject)
-        self.playlist.setText(self.case("Parar" if self.view.running else "Baixar playlist"))
-        self.playlist.setEnabled(not self.view.copying and not self.view.ejecting)
+        can_stop = self.view.running and not self.view.ejecting
+        if can_stop == self.stop_button.isHidden():
+            self.stop_button.setVisible(can_stop)
+            self.place(self.width(), self.height())
+        self.stop_button.setEnabled(not self.view.copying)
         self.options.setEnabled(not self.view.running)
         self.songs.fit(self.scroll.width() - 12)
         current = self.view.current
@@ -275,6 +273,16 @@ class Skin(QWidget):
         p = QPainter(self)
         smooth(p)
         self.paint(p, self.width(), self.height())
+
+    def put_search(self, x, y, right, h, go, stop):
+        """The field, `Parar` during the work, and `Buscar`, which never moves. `go` and `stop`
+        are widths."""
+        self.put(self.go, right - go, y, go, h)
+        end = right - go - 8
+        if not self.stop_button.isHidden():
+            self.put(self.stop_button, end - stop, y, stop, h)
+            end -= stop + 8
+        self.put(self.words, x, y, end - x, h)
 
     @staticmethod
     def put(widget, x, y, w, h):

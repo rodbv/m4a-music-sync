@@ -1,4 +1,4 @@
-"""The options dialog: both folders and the playlist."""
+"""The options dialog, with both folders."""
 
 from pathlib import Path
 
@@ -15,7 +15,6 @@ from PySide6.QtWidgets import (
 )
 
 from m4a_music_sync.drives import drive_label, usb_drives
-from m4a_music_sync.links import clean_playlist_link
 
 NO_DRIVE = """Conecte o player no USB para ele aparecer aqui.
 No Linux, abra o player uma vez no gerenciador de arquivos.
@@ -23,7 +22,7 @@ Você também pode fazer isso depois, em Opções."""
 
 
 class Options(QDialog):
-    def __init__(self, settings, parent=None, folders_only=False):
+    def __init__(self, settings, parent=None, first_run=False):
         super().__init__(parent)
         self.settings = settings
         self.setWindowTitle("Opções")
@@ -40,16 +39,12 @@ class Options(QDialog):
         self.layout_.setSpacing(8)
         self.music = self.add_folder("Pasta das músicas no PC", str(settings.music_path))
         self.player = self.add_folder("Pasta das músicas no player", settings.player_folder)
-        self.drives, self.first_run = None, folders_only
+        self.drives, self.first_run = None, first_run
         self.player_chosen = False  # Now, in this dialog.
         self.drive_buttons = QVBoxLayout()
         self.layout_.addLayout(self.drive_buttons)
         self.look_for_drives()
         QTimer(self, interval=1000, timeout=self.look_for_drives).start()
-        self.playlist = QLineEdit(settings.playlist)
-        if not folders_only:
-            self.layout_.addWidget(QLabel("Link da sua playlist do YouTube"))
-            self.layout_.addWidget(self.playlist)
         self.problem = QLabel()
         self.problem.setStyleSheet("color: #ff5c7a")
         self.layout_.addWidget(self.problem)
@@ -101,11 +96,8 @@ class Options(QDialog):
     def accept(self):
         """Store the options, or say what is wrong and stay open."""
         music, player = self.music.text().strip(), self.player.text().strip()
-        playlist = clean_playlist_link(self.playlist.text())
         if not music:
             self.problem.setText("Escolha a pasta das músicas no PC.")
-        elif self.playlist.text().strip() and not playlist:
-            self.problem.setText("Esse não é o link de uma playlist do YouTube.")
         elif player and player != self.settings.player_folder and not Path(player).is_dir():
             self.problem.setText("A pasta do player não existe. O player está conectado?")
         else:
@@ -114,5 +106,4 @@ class Options(QDialog):
                 self.settings.player_label = drive_label(player) if player else ""
             self.settings.use_music_folder(music)
             self.settings.player_folder = player
-            self.settings.playlist = playlist or ""
             super().accept()

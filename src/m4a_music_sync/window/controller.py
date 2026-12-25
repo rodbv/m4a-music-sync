@@ -5,19 +5,23 @@ from collections import Counter
 from PySide6.QtCore import QObject, QTimer
 
 from m4a_music_sync.drives import free_space
-from m4a_music_sync.links import video_id_in, video_link
-from m4a_music_sync.settings import SONGS, VIDEOS
-from m4a_music_sync.states import Stage, State
+from m4a_music_sync.states import SearchIn, Stage, State
 from m4a_music_sync.window.workers import (
     CountWorker,
     EjectWorker,
-    PlaylistWorker,
     SearchWorker,
     SyncWorker,
 )
 
 PREPARING = "Preparando..."
 BLOCKED = "O YouTube bloqueou por enquanto. Tente mais tarde"
+
+PLAYLIST_FAILED = "Não consegui abrir essa playlist. Tente outra"
+
+
+def place_of(value):
+    """The place of a search in the settings, which a person can write by hand."""
+    return SearchIn(value) if value in list(SearchIn) else SearchIn.SONGS
 
 
 class Controller(QObject):
@@ -26,14 +30,15 @@ class Controller(QObject):
         self.session, self.view = session, view
         self.worker = self.search_worker = self.counter = None
         self.closed = False
-        self.last_words = None  # Of the results in the list.
+        self.last_words = None
+        self.playlists = []  # The last ones that a search found.
         self.counting = self.count_again = False
         self.counted_player = None
         self.copy_failed = False
         self.totals = Counter()  # Of all the songs since the user started the queue.
         self.served_player = None  # The connected player that already had its copy.
         self.queue = []  # Ids of the results that the user clicked.
-        self.view.songs_only = session.settings.search_in == SONGS
+        self.view.search_in = place_of(session.settings.search_in)
         self.watch = QTimer(self, interval=2000, timeout=self.look_for_player)
         self.watch.start()
         self.look_for_player()
@@ -84,68 +89,69 @@ class Controller(QObject):
             self.view.song_count = count
 
     def search(self, words):
-        """Show the songs that YouTube finds. The downloads and the copy continue."""
-        if not self.view.searching:
-            self.last_words = words
-            worker = SearchWorker(self.session, words)
-            worker.found.connect(self.on_found)
-            self.run_search(worker, "Procurando...")
+        """Show what YouTube finds. The downloads and the copy continue."""
+        if self.view.searching:
+            return
+        self.last_words = words
+        find, show = self.session.search, self.on_found
+        if self.view.search_in == SearchIn.PLAYLISTS:
+            find, show = self.session.playlists, self.on_playlists
+        self.run_search(
+            lambda: find(words),
+            show,
+            "Procurando...",
+            "A busca falhou. A internet está funcionando?",
+        )
 
     def switch_search(self):
-        """Change between songs and videos, and repeat the last search there."""
-        settings = self.session.settings
-        settings.search_in = VIDEOS if settings.search_in == SONGS else SONGS
+        """Leave the open playlist. Without one, search in the next place."""
+        if self.view.searching:
+            return
+        if self.view.is_playlist:
+            self.close_playlist()
+            return
+        settings, places = self.session.settings, list(SearchIn)
+        place = places[(places.index(self.view.search_in) + 1) % len(places)]
+        settings.search_in = self.view.search_in = place
         settings.save(self.session.settings_path)
-        self.view.songs_only = settings.search_in == SONGS
         if self.last_words:
             self.search(self.last_words)
 
-    def open_playlist(self, link):
+    def open_playlist(self, playlist_id):
         """Show the songs of a playlist. The user then chooses some of them, or all."""
         if not self.view.searching:
-            self.last_words = None
-            worker = PlaylistWorker(self.session, link)
-            worker.found.connect(self.on_playlist)
-            self.run_search(worker, "Abrindo a playlist...")
+            self.run_search(
+                lambda: self.session.playlist(playlist_id),
+                self.on_playlist,
+                "Abrindo a playlist...",
+                PLAYLIST_FAILED,
+            )
 
-    def run_search(self, worker, notice):
+    def close_playlist(self):
+        self.view.start_search()
+        self.on_playlists(self.playlists)
+
+    def run_search(self, find, show, notice, failure):
         self.view.start_search()
         self.view.searching = True
         self.view.notice = notice
-        self.search_worker = worker
-        worker.error.connect(self.on_search_error)
-        worker.finished.connect(self.on_search_finished)
-        worker.start()
-
-    def open_link(self, link):
-        """Download a video, after the songs of the queue, or show the songs of a playlist."""
-        video_id = video_id_in(link)
-        if not video_id:
-            self.open_playlist(link)
-        elif self.view.running:
-            self.add(video_id)
-        else:
-            self.download_link(link)
-
-    def download_link(self, link):
-        """Download a video or a whole playlist now."""
-        if not self.view.running:
-            self.last_words = None
-            self.view.start_run()
-            self.start_queue()
-            self.start(link)
+        self.search_worker = SearchWorker(self.session, find, failure)
+        self.search_worker.found.connect(show)
+        self.search_worker.error.connect(self.on_search_error)
+        self.search_worker.finished.connect(self.on_search_finished)
+        self.search_worker.start()
 
     def add_all(self):
         for track in self.view.results:
             self.add(track.video_id)
 
-    def start(self, link=None):
-        """Download a link and copy the waiting songs. Without a link, only copy."""
+    def start(self, video_id=None):
+        """Download a video, if there is one, and copy the waiting songs."""
         if self.view.running:
             return
-        if link:
+        if video_id:
             self.served_player = None
-        worker = SyncWorker(self.session, link)
+        worker = SyncWorker(self.session, video_id)
         worker.song.connect(self.on_song)
         worker.stage.connect(self.on_stage)
         worker.summary.connect(self.on_summary)
@@ -178,7 +184,7 @@ class Controller(QObject):
 
     def start_next(self):
         self.view.start_next_song()
-        self.start(video_link(self.queue.pop(0)))
+        self.start(self.queue.pop(0))
 
     def eject(self):
         player = self.session.player()
@@ -232,8 +238,8 @@ class Controller(QObject):
         if state == State.DOWNLOADING and self.view.notice == PREPARING:
             self.view.notice = ""
 
-    def on_stage(self, stage, done, total):
-        self.view.update_stage(stage, done, total)
+    def on_stage(self, stage, fraction):
+        self.view.update_stage(stage, fraction)
 
     def on_copied(self, name, done, total):
         self.view.update_copy(name, done, total)
@@ -268,12 +274,18 @@ class Controller(QObject):
     def on_found(self, songs):
         self.view.show_results(songs)
         if not self.view.running:
-            self.view.update_stage(Stage.SEARCH, 1, 1)
+            self.view.update_stage(Stage.SEARCH, 1)
         found = "Clique em uma música e aperte o play do player para ouvir"
         if self.session.music_failed:
             found = "O YT Music falhou. Estes resultados são do YouTube"
-        hint = ". Tente no YouTube" if self.view.songs_only else ""
+        hint = ". Tente no YouTube" if self.view.search_in == SearchIn.SONGS else ""
         self.view.notice = found if songs else f"Não achei essa música{hint}"
+
+    def on_playlists(self, playlists):
+        self.playlists = playlists
+        self.view.show_playlists(playlists)
+        found = "Aperte ABRIR para ver as músicas"
+        self.view.notice = found if playlists else "Não achei nenhuma playlist"
 
     def on_playlist(self, playlist):
         self.view.show_results(*playlist)
@@ -284,6 +296,8 @@ class Controller(QObject):
             self.view.notice = "Nenhuma música nova nessa playlist"
 
     def on_search_error(self, message):
+        if message == PLAYLIST_FAILED:
+            self.close_playlist()
         self.view.notice = message
 
     def on_search_finished(self):

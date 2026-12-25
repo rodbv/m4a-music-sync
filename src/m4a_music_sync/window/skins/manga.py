@@ -48,9 +48,7 @@ class Manga(Skin):
         """
 
     def place(self, w, h):
-        self.put(self.link, w - 640, 18, 330, 50)
-        self.put(self.go, w - 302, 18, 84, 50)
-        self.put(self.playlist, w - 210, 18, 186, 50)
+        self.put_search(w - 640, 18, w - 24, 50, go=110, stop=110)
         self.put(self.skins, w - 210, 198, 88, 36)
         self.put(self.options, w - 114, 198, 90, 36)
         self.put(self.message, w - 636, 68, 420, 22)

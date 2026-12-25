@@ -1,10 +1,11 @@
 import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
-from window_tools import LINK, SONG, fake_download, unplug, wait
+from window_tools import SONG, fake_download, unplug, wait
 
 from m4a_music_sync.settings import Settings
 from m4a_music_sync.song import Song
+from m4a_music_sync.states import State
 from m4a_music_sync.updates import current_version
 from m4a_music_sync.window.skins import SKINS, m2
 
@@ -16,12 +17,12 @@ def test_click_on_a_result_only_selects_it_and_its_button_downloads_it(window, t
     session = window.controller.session
     session.search = lambda words: [("abc", "GREAT DAYS", SONG), ("def", "cover", other)]
     fake_download(window, tmp_path)
-    download, links = session.download, []
-    session.download = lambda link, **events: links.append(link) or download(link, **events)
-    window.start("great dais")
+    download, asked = session.download, []
+    session.download = lambda name, **events: asked.append(name) or download(name, **events)
+    window.search("great dais")
     wait(window)
     assert [track.state for track in window.view.tracks] == ["found", "found"]
-    assert not links
+    assert not asked
 
     window.show()
     skin = window.currentWidget()
@@ -30,12 +31,12 @@ def test_click_on_a_result_only_selects_it_and_its_button_downloads_it(window, t
     cover = area.topLeft().toPoint() + QPoint(30, 30)
     QTest.mouseClick(skin.songs, Qt.MouseButton.LeftButton, pos=cover)
     assert window.view.selected is window.view.tracks[0]
-    assert not links
+    assert not asked
 
     button = skin.download_button(area).center().toPoint()
     QTest.mouseClick(skin.songs, Qt.MouseButton.LeftButton, pos=button)
     wait(window)
-    assert links == ["https://www.youtube.com/watch?v=abc"]
+    assert asked == ["abc"]
     assert [track.state for track in window.view.tracks] == ["on_player", "found"]
 
 
@@ -46,16 +47,6 @@ def test_result_shows_the_file_as_the_download_names_it(window):
     assert m2.file_name(track) == "Coda - Great Days.m4a"
 
 
-@pytest.mark.parametrize(
-    ("text", "label"), [("", "BUSCAR"), ("great days", "BUSCAR"), (LINK, "BAIXAR")]
-)
-def test_button_says_what_it_will_do(window, text, label):
-    window.use_skin("cyberpunk")
-    window.currentWidget().link.setText(text)
-    window.currentWidget().refresh()
-    assert window.currentWidget().go.text() == label
-
-
 def test_player_drawing_says_if_the_player_is_connected(window, tmp_path):
     assert window.view.connection == ("CONECTADO", "ok")
     unplug(window, tmp_path)
@@ -64,8 +55,7 @@ def test_player_drawing_says_if_the_player_is_connected(window, tmp_path):
 
 @pytest.mark.parametrize("skin", SKINS)
 def test_every_skin_draws_every_song_state(window, skin):
-    states = "found waiting downloading processing ready repeated failed copying on_player".split()
-    for number, state in enumerate(states):
+    for number, state in enumerate(State):
         window.view.update_song(str(number), SONG, state, 0.5)
     window.use_skin(skin)
     window.show()
@@ -104,10 +94,10 @@ def test_click_shows_the_song_on_the_player_and_second_click_returns(window):
     assert window.view.hero is first
 
 
-def test_skin_change_keeps_the_text_of_the_link(window):
-    window.currentWidget().link.setText(LINK)
+def test_skin_change_keeps_the_words_of_the_search(window):
+    window.currentWidget().words.setText("great days")
     window.use_next_skin()
-    assert window.currentWidget().link.text() == LINK
+    assert window.currentWidget().words.text() == "great days"
     assert Settings.load(window.settings_path).skin == window.settings.skin
 
 
@@ -142,7 +132,7 @@ def test_button_changes_the_search_and_repeats_it(window, skin):
     window.use_skin(skin)
     window.show()
     skin = window.currentWidget()
-    window.start("great days")
+    window.search("great days")
     wait(window)
     skin.refresh()
     assert skin.kind.text().lower() == "yt music"
@@ -157,7 +147,7 @@ def test_button_changes_the_search_and_repeats_it(window, skin):
 def test_button_before_a_search_only_changes_the_place(window):
     window.currentWidget().kind.click()
     assert not window.view.searching
-    assert not window.view.songs_only
+    assert window.view.search_in == "videos"
 
 
 @pytest.mark.parametrize("skin", SKINS)
@@ -167,13 +157,14 @@ def test_buttons_do_not_cover_each_other_in_the_smallest_window(window, skin):
     window.show()
     skin = window.currentWidget()
     window.view.show_results([(name, name, SONG) for name in ("a", "b")])
-    window.view.is_playlist = True
+    window.view.is_playlist = window.view.running = True
     skin.refresh()
-    buttons = [skin.all, skin.order, skin.kind, skin.go, skin.playlist, skin.skins, skin.options]
+    buttons = [skin.all, skin.order, skin.kind, skin.go, skin.stop_button, skin.skins, skin.options]
     for number, button in enumerate(buttons):
         assert button.isVisible()
         for other in buttons[number + 1 :]:
             assert not button.geometry().intersects(other.geometry())
+    window.view.running = False
 
 
 @pytest.mark.parametrize("skin", SKINS)

@@ -79,6 +79,8 @@ class Sound(QObject):
 
     def start(self, track):
         self.stop()
+        if track.state == State.PLAYLIST:
+            return
         self.view.sound_track, self.view.sound_position = track, 0.0
         owned = track.state != State.FOUND or track.video_id in self.session.history
         keys = song_keys(track.artist, track.title)

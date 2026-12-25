@@ -12,6 +12,7 @@ class Stage(StrEnum):
 
 class State(StrEnum):
     FOUND = "found"  # A search result that the user can download.
+    PLAYLIST = "playlist"  # Not a song: a search result that the user can open.
     WAITING = "waiting"
     DOWNLOADING = "downloading"
     PROCESSING = "processing"
@@ -28,6 +29,14 @@ class Order(StrEnum):
     RELEVANCE = "relevance"
     SHORTEST = "shortest"
     LONGEST = "longest"
+
+
+class SearchIn(StrEnum):
+    """What a search finds."""
+
+    SONGS = "songs"  # Published songs, from YouTube Music.
+    VIDEOS = "videos"  # All of YouTube.
+    PLAYLISTS = "playlists"  # Playlists and albums.
 
 
 class SoundState(StrEnum):

@@ -31,9 +31,7 @@ class Game(Skin):
         """
 
     def place(self, w, h):
-        self.put(self.link, 24, 22, w - 24 - 556, 46)
-        self.put(self.go, w - 520, 22, 90, 46)
-        self.put(self.playlist, w - 420, 22, 214, 46)
+        self.put_search(24, 22, w - 206, 46, go=110, stop=110)
         self.put(self.skins, w - 196, 22, 80, 46)
         self.put(self.options, w - 106, 22, 82, 46)
         self.put(self.message, 26, 67, w - 50, 21)
@@ -123,7 +121,7 @@ class Game(Skin):
         p.setClipRect(box)
         p.drawText(QRectF(x, box.y() + 8, width, 38), int(Qt.TextFlag.TextWordWrap), track.title)
         text(p, x, box.y() + 62, track.artist, mono(12, Normal), "#6f97a5", width)
-        if track.state == State.FOUND:
+        if track.state in (State.FOUND, State.PLAYLIST):
             button = self.download_button(area)
             p.fillRect(button, QColor(CYAN))
             text_in(p, button, CENTER, track.label().upper(), mono(12), "#04090e")

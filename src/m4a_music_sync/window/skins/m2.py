@@ -6,7 +6,7 @@ from pathlib import PurePosixPath
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QLinearGradient, QPainterPath, QPen
 
-from m4a_music_sync.states import SoundState
+from m4a_music_sync.states import SoundState, State
 from m4a_music_sync.window.skins.base import CENTER, LEFT, RIGHT, DemiBold, font, polygon, text_in
 from m4a_music_sync.window.skins.wheel import BUTTON, MARGIN, PROGRESS, WHEEL, wheel_center
 
@@ -21,6 +21,8 @@ def clock_text(seconds):
 
 def file_name(track):
     """The name that the player shows."""
+    if track.state == State.PLAYLIST:
+        return track.title
     return PurePosixPath(track.path).name or f"{track.title}.m4a"
 
 

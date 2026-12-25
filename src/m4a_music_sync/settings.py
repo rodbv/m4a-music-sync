@@ -6,6 +6,7 @@ import sys
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
+from m4a_music_sync.states import SearchIn
 from m4a_music_sync.storage import write_json
 
 DEFAULT_MUSIC_FOLDER = "~/Music"
@@ -23,9 +24,6 @@ def settings_file(folder):
     return Path(folder) / "settings.json"
 
 
-SONGS, VIDEOS = "songs", "videos"
-
-
 class BrokenSettings(Exception):
     pass
 
@@ -37,14 +35,12 @@ class Settings:
     player_folder: str = ""
     # Label of the player's drive, empty for a drive without one, None if unknown.
     player_label: str | None = None
-    playlist: str = ""
     # More folders with songs that must not be downloaded again.
     existing_folders: list[str] = field(default_factory=list)
     # Browser whose YouTube login yt-dlp uses, for example "firefox".
     browser: str = ""
     skin: str = "cyberpunk"
-    # Where a search looks: SONGS for YouTube Music, VIDEOS for all of YouTube.
-    search_in: str = SONGS
+    search_in: str = SearchIn.SONGS
 
     @property
     def music_path(self):

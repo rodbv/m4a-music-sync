@@ -3,10 +3,11 @@
 from dataclasses import dataclass
 
 from m4a_music_sync.naming import names_in
-from m4a_music_sync.states import STAGES, Order, SoundState, Stage, State
+from m4a_music_sync.states import STAGES, Order, SearchIn, SoundState, Stage, State
 
 STATES = {
     State.FOUND: "baixar",
+    State.PLAYLIST: "abrir",
     State.WAITING: "na fila",
     State.DOWNLOADING: "baixando",
     State.PROCESSING: "arrumando",
@@ -20,6 +21,11 @@ ORDERS = {
     Order.RELEVANCE: "Relevantes",
     Order.SHORTEST: "Mais curtas",
     Order.LONGEST: "Mais longas",
+}
+SEARCHES = {
+    SearchIn.SONGS: "YT Music",
+    SearchIn.VIDEOS: "YouTube",
+    SearchIn.PLAYLISTS: "Playlists",
 }
 AT_WORK = {State.DOWNLOADING, State.PROCESSING, State.COPYING}
 UNFINISHED = {State.WAITING, State.DOWNLOADING, State.PROCESSING}
@@ -75,7 +81,7 @@ class ViewModel:
         self.sound_track = None
         self.sound_position = 0.0  # Seconds.
         self.order = Order.RELEVANCE
-        self.songs_only = True  # Search YouTube Music, not all the videos.
+        self.search_in = SearchIn.SONGS
         self.is_playlist = False  # The results are the songs of a playlist.
         self.tracks = []
         self.start_run()
@@ -144,6 +150,13 @@ class ViewModel:
                 track.state = State.REPEATED
         self.sort_results()
 
+    def show_playlists(self, playlists):
+        found = [
+            Track(item.title, item.author, item.cover_url, video_id=item.id, state=State.PLAYLIST)
+            for item in playlists
+        ]
+        self.tracks = found + self.tracks
+
     def use_next_order(self):
         orders = list(ORDERS)
         self.order = orders[(orders.index(self.order) + 1) % len(orders)]
@@ -162,12 +175,12 @@ class ViewModel:
     def results(self):
         return [track for track in self.tracks if track.state == State.FOUND]
 
-    def update_stage(self, stage, done, total):
-        self.stages[stage] = done / total if total else 1.0
+    def update_stage(self, stage, fraction):
+        self.stages[stage] = fraction
 
     def update_copy(self, name, done, total):
         """`name` is the file at work, as Artist/Album/Artist - Title.m4a."""
-        self.update_stage(Stage.COPY, done, total)
+        self.update_stage(Stage.COPY, done / total if total else 1.0)
         # Another version in the search results can have the same path.
         track = next(
             (track for track in self.tracks if track.path == name and track.state != State.FOUND),

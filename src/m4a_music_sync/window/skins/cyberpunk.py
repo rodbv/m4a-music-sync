@@ -68,9 +68,7 @@ class Cyberpunk(Skin):
             )
 
     def place(self, w, h):
-        self.put(self.link, w - 660, 20, 324, 46)
-        self.put(self.go, w - 328, 20, 96, 46)
-        self.put(self.playlist, w - 224, 20, 200, 46)
+        self.put_search(w - 660, 20, w - 24, 46, go=120, stop=120)
         self.put(self.skins, w - 224, 88, 96, 26)
         self.put(self.options, w - 120, 88, 96, 26)
         self.put(self.message, w - 654, 86, 420, 30)
@@ -182,7 +180,7 @@ class Cyberpunk(Skin):
         label, back, front = TAGS.get(
             track.state, (track.label().upper(), "", YELLOW if now else "#6a6a7c")
         )
-        if track.state == State.FOUND:
+        if track.state in (State.FOUND, State.PLAYLIST):
             back, front = YELLOW, BLACK
         if back:
             p.setPen(Qt.PenStyle.NoPen)

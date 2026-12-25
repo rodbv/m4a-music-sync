@@ -14,7 +14,6 @@ class Worker(QThread):
     """Subclasses write `work`. An expected exception there becomes a message for the user."""
 
     error = Signal(str)
-    download_failed = "Não consegui abrir esse link. Ele existe e não é privado?"
     copying = False
 
     def __init__(self, session):
@@ -28,8 +27,6 @@ class Worker(QThread):
     def run(self):
         try:
             self.work()
-        except DownloadFailed:
-            self.error.emit(self.download_failed)
         except EjectFailed:
             self.error.emit("Não consegui ejetar. Feche os programas que usam o player")
         except (OSError, subprocess.SubprocessError) as error:
@@ -42,26 +39,19 @@ class Worker(QThread):
 
 
 class SearchWorker(Worker):
-    found = Signal(object)
-    download_failed = "A busca falhou. A internet está funcionando?"
+    """Emit what `find` returns, or `failure` when YouTube gives no answer."""
 
-    def __init__(self, session, words):
-        super().__init__(session)
-        self.words = words
-
-    def work(self):
-        self.found.emit(self.session.search(self.words))
-
-
-class PlaylistWorker(Worker):
     found = Signal(object)
 
-    def __init__(self, session, link):
+    def __init__(self, session, find, failure):
         super().__init__(session)
-        self.link = link
+        self.find, self.failure = find, failure
 
     def work(self):
-        self.found.emit(self.session.playlist(self.link))
+        try:
+            self.found.emit(self.find())
+        except DownloadFailed:
+            self.error.emit(self.failure)
 
 
 class EjectWorker(Worker):
@@ -92,29 +82,29 @@ class CountWorker(Worker):
 
 
 class SyncWorker(Worker):
-    """Download the songs of a link, then copy the waiting songs. Without a link, only copy."""
+    """Download a video, if there is one, and then copy the waiting songs."""
 
     song = Signal(str, object, str, float)
-    stage = Signal(str, float, float)
+    stage = Signal(str, float)
     summary = Signal(object)
     copy_started = Signal(int)  # Number of waiting songs.
     copied = Signal(str, float, float)
     copy_finished = Signal(int)  # Number of copied songs.
 
-    def __init__(self, session, link=None):
+    def __init__(self, session, video_id=None):
         super().__init__(session)
-        self.link = link
+        self.video_id = video_id
         self.keep_for_later = threading.Event()  # Set when the window closes.
 
     def work(self):
-        if self.link:
+        if self.video_id:
             self.download()
         self.copy()
 
     def download(self):
         result = self.session.download(
-            self.link,
-            report=lambda stage, _, done, total: self.stage.emit(stage, done, total),
+            self.video_id,
+            report=self.stage.emit,
             on_song=lambda video_id, song, state, fraction=0.0: self.song.emit(
                 video_id, song, state, fraction
             ),
@@ -124,7 +114,7 @@ class SyncWorker(Worker):
 
     def copy(self):
         player = self.session.player()
-        if not player or not (self.session.to_copy.items or self.link):
+        if not player or not (self.session.to_copy.items or self.video_id):
             return
         # First the flag, then the question: `stop` does the same in the opposite order.
         self.copying = True
