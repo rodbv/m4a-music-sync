@@ -36,7 +36,6 @@ jobs:
       - run: uv run pyinstaller --noconfirm --log-level WARN packaging/app.spec
       - name: Make the installer
         run: |
-          choco install innosetup --no-progress -y
           $iscc = Get-ChildItem "C:\Program Files*\Inno Setup *\ISCC.exe" | Select-Object -Last 1
           & $iscc /Qp "/DVersion=${{ steps.version.outputs.version }}" packaging\installer.iss
           if ($LASTEXITCODE) { throw "Inno Setup failed" }
