@@ -5,12 +5,16 @@ description = "Download songs from YouTube links and playlists as tagged m4a fil
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "pyside6-essentials>=6.12.1",
     "rich>=15.0.0",
     "yt-dlp[default]",
 ]
 
 [project.scripts]
 m4a-music-sync = "m4a_music_sync.cli:main"
+
+[project.gui-scripts]
+m4a-music-sync-window = "m4a_music_sync.window.app:main"
 
 [dependency-groups]
 dev = ["pre-commit", "pytest", "ruff"]
@@ -25,6 +29,10 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = ["SIM905"]
+
+[tool.ruff.lint.per-file-ignores]
+# The platform of Qt must be chosen before its import.
+"tests/test_window.py" = ["E402"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

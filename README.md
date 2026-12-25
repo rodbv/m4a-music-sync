@@ -10,6 +10,13 @@ uv run m4a-music-sync                 # asks for a link, or Enter for the saved 
 uv run m4a-music-sync "LINK"          # a video or a playlist
 ```
 
+The window shows the same work with four skins (Cyberpunk, Mangá, Game and Streaming). `Ctrl+T`
+or the `Skins` button changes the skin at any time:
+
+```
+uv run m4a-music-sync-window
+```
+
 Playlists must be public or unlisted. Files are saved as `Artist/Album/NN - Title.m4a`.
 
 ## Settings
@@ -24,6 +31,7 @@ The first run creates `settings.json` in `~/.config/m4a-music-sync` on Linux and
 | `player_label` | empty | label of the player's drive on Windows, where the letter can change |
 | `playlist` | empty | the playlist that Enter downloads |
 | `existing_folders` | empty | more folders with songs to skip, with the same `Artist/Album` layout |
+| `skin` | `cyberpunk` | look of the window: `cyberpunk`, `manga`, `game` or `streaming` |
 | `browser` | empty | browser whose YouTube login is used, for example `firefox` |
 
 The first run asks for both folders and stores them. To choose them again:
@@ -46,6 +54,12 @@ run. A song already on the player is not copied again, and nothing is deleted fr
   bitrate.
 
 ## Development
+
+`window/view_model.py` holds what the window shows and `window/controller.py` runs the work in a
+second thread. A skin only draws the view model. To add one, write a subclass of `Skin` and
+register it in `window/skins/__init__.py`.
+
+The fonts in `window/fonts` (Fira Sans and JetBrains Mono) have the SIL Open Font License.
 
 ```
 uv sync

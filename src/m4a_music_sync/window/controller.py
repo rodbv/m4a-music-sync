@@ -1,0 +1,135 @@
+"""Run the downloads and copies in a second thread and keep the view model current."""
+
+import shutil
+import subprocess
+import threading
+
+from PySide6.QtCore import QObject, QThread, QTimer, Signal
+
+from m4a_music_sync.youtube import DownloadFailed
+
+
+class Worker(QThread):
+    song = Signal(str, object, str, float)
+    stage = Signal(str, float, float)
+    copy_started = Signal()
+    copied = Signal(str, float, float)
+    copy_finished = Signal()
+    summary = Signal(object)
+    error = Signal(str)
+
+    def __init__(self, session, link=None):
+        """Without a link, only copy the waiting songs."""
+        super().__init__()
+        self.session, self.link = session, link
+        self.cancel = threading.Event()
+
+    def run(self):
+        try:
+            if self.link:
+                self.download()
+            self.copy()
+        except DownloadFailed:
+            self.error.emit("Não consegui abrir esse link. Ele existe e não é privado?")
+        except (OSError, subprocess.SubprocessError) as error:
+            self.error.emit(f"Parou por um erro: {error}")
+
+    def download(self):
+        result = self.session.download(
+            self.link,
+            report=lambda stage, _, done, total: self.stage.emit(stage, done, total),
+            on_song=lambda *change: self.song.emit(*change, *([0.0] if len(change) == 3 else [])),
+            cancelled=self.cancel.is_set,
+        )
+        self.summary.emit(result)
+
+    def copy(self):
+        player = self.session.player()
+        if not player or not (self.session.to_copy.items or self.link):
+            return
+        self.copy_started.emit()
+        # The byte counts can be larger than a 32-bit integer, so the signal uses floats.
+        self.session.copy(player, lambda *progress: self.copied.emit(*progress))
+        self.copy_finished.emit()
+
+
+class Controller(QObject):
+    def __init__(self, session, view, parent=None):
+        super().__init__(parent)
+        self.session, self.view = session, view
+        self.worker = None
+        self.watch = QTimer(self, interval=2000, timeout=self.look_for_player)
+        self.watch.start()
+        self.look_for_player()
+
+    def look_for_player(self):
+        """Copy the waiting songs as soon as the user connects the player."""
+        if self.view.running:
+            return
+        was_connected = self.view.player_connected
+        player = self.session.player()
+        self.view.player_chosen = bool(self.session.settings.player_folder)
+        self.view.player_connected = bool(player)
+        self.view.songs_waiting = len(self.session.to_copy.items)
+        if not player:
+            self.view.copied = False
+        elif not was_connected:
+            self.view.free_space = f"{shutil.disk_usage(player).free / 1e9:.0f} GB livres"
+            if self.session.to_copy.items:
+                self.start()
+
+    def start(self, link=None):
+        if self.view.running:
+            return
+        if link:
+            self.view.start_run()
+        self.view.notice = ""
+        self.view.running = True
+        self.worker = worker = Worker(self.session, link)
+        # Methods of this object run in the window's thread. Those of the view model would not.
+        worker.song.connect(self.on_song)
+        worker.stage.connect(self.on_stage)
+        worker.copied.connect(self.on_copied)
+        worker.copy_started.connect(self.on_copy_started)
+        worker.copy_finished.connect(self.on_copy_finished)
+        worker.summary.connect(self.on_summary)
+        worker.error.connect(self.on_error)
+        worker.finished.connect(self.on_finished)
+        worker.start()
+
+    def cancel(self):
+        """Stop the downloads after the current song. The finished songs are still copied."""
+        if self.worker and self.view.running and not self.view.copying:
+            self.worker.cancel.set()
+            self.view.notice = "Parando depois desta música..."
+
+    def on_song(self, video_id, song, state, fraction):
+        self.view.update_song(video_id, song, state, fraction)
+
+    def on_stage(self, stage, done, total):
+        self.view.update_stage(stage, done, total)
+
+    def on_copied(self, name, done, total):
+        self.view.update_copy(name, done, total)
+
+    def on_copy_finished(self):
+        self.view.finish_copy()
+
+    def on_copy_started(self):
+        self.view.copying = True
+
+    def on_summary(self, result):
+        new, repeated, failed = map(len, (result.new, result.repeated, result.failed))
+        self.view.notice = f"Novas: {new} · Repetidas: {repeated} · Falhas: {failed}"
+        if not new + repeated + failed:
+            self.view.notice = "Nenhuma música nova"
+        if result.blocked:
+            self.view.notice = "O YouTube bloqueou por enquanto. Tente mais tarde"
+
+    def on_error(self, message):
+        self.view.stop_copy()
+        self.view.notice = message
+
+    def on_finished(self):
+        self.view.running = False
+        self.look_for_player()

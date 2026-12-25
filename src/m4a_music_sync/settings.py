@@ -29,6 +29,8 @@ class Settings:
     existing_folders: list[str] = field(default_factory=list)
     # Browser whose YouTube login yt-dlp uses, for example "firefox".
     browser: str = ""
+    # Look of the window.
+    skin: str = "cyberpunk"
 
     @property
     def music_path(self):

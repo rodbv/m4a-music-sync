@@ -1,0 +1,147 @@
+import os
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtCore import QEventLoop, QTimer
+from PySide6.QtWidgets import QApplication
+
+from m4a_music_sync.settings import Settings
+from m4a_music_sync.song import Song
+from m4a_music_sync.sync import Result
+from m4a_music_sync.window.app import Window, load_fonts
+from m4a_music_sync.window.skins import SKINS
+from m4a_music_sync.window.view_model import ViewModel
+from m4a_music_sync.youtube import DownloadFailed
+
+SONG = Song("Coda", "Great Days", "Great Days", track=1)
+LINK = "https://youtu.be/uz9NT98_ulk"
+
+
+@pytest.fixture(scope="session")
+def app():
+    app = QApplication.instance() or QApplication([])
+    load_fonts()
+    return app
+
+
+@pytest.fixture
+def window(app, tmp_path):
+    (tmp_path / "player").mkdir()
+    settings = Settings(str(tmp_path / "pc"), str(tmp_path / "player"))
+    window = Window(settings, tmp_path)
+    window.view.update_song = without_cover(window.view.update_song, window.view)
+    yield window
+    window.close()
+
+
+def without_cover(update_song, view):
+    """The tests must not load pictures from the network."""
+
+    def update(*change):
+        update_song(*change)
+        for track in view.tracks:
+            track.cover_url = ""
+
+    return update
+
+
+def fake_download(window, tmp_path, states=("waiting", "downloading", "ready")):
+    def download(link, report, on_song, cancelled):
+        for state in states:
+            on_song("abc", SONG, state)
+        file = tmp_path / "pc" / SONG.path
+        file.parent.mkdir(parents=True)
+        file.write_text("audio")
+        window.controller.session.to_copy.add(SONG.path)
+        return Result(new=[SONG.name])
+
+    window.controller.session.download = download
+
+
+def run(window, link=LINK):
+    window.start(link)
+    loop = QEventLoop()
+    window.controller.worker.finished.connect(lambda: QTimer.singleShot(0, loop.quit))
+    QTimer.singleShot(5000, loop.quit)
+    loop.exec()
+    assert not window.view.running
+
+
+def test_download_is_copied_and_the_player_can_be_ejected(window, tmp_path):
+    fake_download(window, tmp_path)
+    run(window)
+    assert (tmp_path / "player" / SONG.path).read_text() == "audio"
+    assert [track.state for track in window.view.tracks] == ["on_player"]
+    assert window.view.player[0] == "PODE EJETAR"
+
+
+def test_failed_copy_does_not_allow_to_eject(window, tmp_path, monkeypatch):
+    def full(_):
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr("os.fsync", full)
+    fake_download(window, tmp_path)
+    run(window)
+    assert window.view.player[0] == "PLAYER CONECTADO"
+    assert "No space" in window.view.player[1]
+    assert [track.state for track in window.view.tracks] == ["ready"]
+
+
+def test_waiting_songs_are_copied_when_the_player_is_connected(window, tmp_path):
+    (tmp_path / "player").rename(tmp_path / "away")
+    window.controller.look_for_player()
+    fake_download(window, tmp_path)
+    run(window)
+    assert window.view.player[:1] == ("CONECTE O PLAYER",)
+    (tmp_path / "away").rename(tmp_path / "player")
+    window.controller.look_for_player()
+    assert window.view.running
+    window.controller.worker.wait()
+    QApplication.processEvents()
+    assert (tmp_path / "player" / SONG.path).exists()
+
+
+def test_private_link_shows_a_message(window):
+    def download(*_, **__):
+        raise DownloadFailed("private")
+
+    window.controller.session.download = download
+    run(window)
+    assert "Não consegui abrir" in window.view.notice
+
+
+def test_text_that_is_not_a_link_starts_nothing(window):
+    window.start("bloody stream")
+    assert not window.view.running
+    assert "não é um link" in window.view.notice
+
+
+@pytest.mark.parametrize("skin", SKINS)
+def test_every_skin_draws_every_song_state(window, skin):
+    states = "waiting downloading processing ready repeated failed copying on_player".split()
+    for number, state in enumerate(states):
+        window.view.update_song(str(number), SONG, state, 0.5)
+    window.use_skin(skin)
+    window.show()
+    picture = window.grab().toImage()
+    colors = {
+        picture.pixel(x, y)
+        for x in range(0, picture.width(), 9)
+        for y in range(0, picture.height(), 9)
+    }
+    assert len(colors) > 20
+
+
+def test_skin_change_keeps_the_text_of_the_link(window):
+    window.currentWidget().link.setText(LINK)
+    window.use_next_skin()
+    assert window.currentWidget().link.text() == LINK
+    assert Settings.load(window.settings_path).skin == window.settings.skin
+
+
+def test_songs_waiting_from_another_day_appear_in_the_list_during_the_copy():
+    view = ViewModel()
+    view.update_copy(SONG.path, 1, 2)
+    assert (view.tracks[0].title, view.tracks[0].state) == ("Great Days", "copying")

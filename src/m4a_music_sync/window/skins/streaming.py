@@ -1,0 +1,114 @@
+"""Dark music app: purple and lime."""
+
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QLinearGradient
+
+from m4a_music_sync.window.skins.base import (
+    RIGHT,
+    Black,
+    Bold,
+    DemiBold,
+    Skin,
+    font,
+    text,
+    text_in,
+)
+from m4a_music_sync.window.view_model import STAGES
+
+PURPLE, LIME, DARK = "#8b5cff", "#c6ff4a", "#12121c"
+
+
+class Streaming(Skin):
+    name = "Streaming"
+    song_height = 70
+    scroll_color = "#3a3a52"
+
+    def style_sheet(self):
+        return f"""
+            QLineEdit {{ background: #232336; color: white; border: 2px solid #232336;
+                         border-radius: 22px; padding: 0 18px; font: 16px "Fira Sans" }}
+            QLineEdit:focus {{ border-color: {PURPLE} }}
+            QPushButton {{ background: #232336; color: white; border: none; border-radius: 22px;
+                           font: 600 16px "Fira Sans" }}
+            QPushButton:hover {{ background: #3a3a55 }}
+            QPushButton:disabled {{ color: #6b6b80 }}
+        """
+
+    def __init__(self, view, covers):
+        super().__init__(view, covers)
+        self.go.setStyleSheet(f"QPushButton {{ background: {PURPLE} }}")
+        self.playlist.setStyleSheet(f"QPushButton:enabled {{ background: {LIME}; color: {DARK} }}")
+
+    def place(self, w, h):
+        self.put(self.playlist, 22, 142, 206, 46)
+        self.put(self.skins, 22, 200, 98, 46)
+        self.put(self.options, 130, 200, 98, 46)
+        self.put(self.link, 280, 26, w - 280 - 144, 46)
+        self.put(self.go, w - 130, 26, 106, 46)
+        self.put(self.scroll, 280, 166, w - 290, h - 176)
+
+    def paint(self, p, w, h):
+        p.fillRect(QRectF(0, 0, w, h), QColor(DARK))
+        p.fillRect(QRectF(0, 0, 250, h), QColor("#0b0b12"))
+        text(p, 22, 60, "Minhas", font(34, Black), "white")
+        text(p, 22, 100, "Músicas", font(34, Black), "white")
+        self.paint_stages(p, w)
+        self.paint_player(p, h)
+
+    def paint_stages(self, p, w):
+        width = (w - 304) / 4
+        for i, (stage, name) in enumerate(STAGES.items()):
+            done, x = self.view.stages[stage], 280 + i * width
+            color = LIME if done >= 1 else "white" if done else "#6b6b80"
+            text(p, x, 110, name, font(16, DemiBold), color)
+            if done:
+                label = "✓" if done >= 1 else f"{done:.0%}"
+                area = QRectF(x, 92, width - 18, 24)
+                text_in(p, area, RIGHT, label, font(14, Bold), color)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor("#2a2a3a"))
+            p.drawRoundedRect(QRectF(x, 124, width - 18, 8), 4, 4)
+            if done:
+                gradient = QLinearGradient(x, 0, x + width, 0)
+                gradient.setColorAt(0, QColor(PURPLE))
+                gradient.setColorAt(1, QColor(LIME))
+                p.setBrush(gradient)
+                p.drawRoundedRect(QRectF(x, 124, max(8, (width - 18) * done), 8), 4, 4)
+
+    def paint_player(self, p, h):
+        title, info, mood = self.view.player
+        back, front = {
+            "idle": ("#1c1c2a", "white"),
+            "busy": ("#ff3d5e", "white"),
+            "ok": (LIME, DARK),
+        }[mood]
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(back))
+        p.drawRoundedRect(QRectF(22, h - 152, 206, 130), 16, 16)
+        p.setPen(QColor(front))
+        wrap = Qt.TextFlag.TextWordWrap
+        p.setFont(font(20, Black))
+        p.drawText(QRectF(38, h - 140, 178, 54), wrap, title)
+        p.setFont(font(14))
+        p.drawText(QRectF(38, h - 84, 178, 58), wrap, info)
+
+    def paint_song(self, p, index, track, area):
+        box = area.adjusted(0, 2, -6, -4)
+        p.setPen(Qt.PenStyle.NoPen)
+        if track.at_work:
+            p.setBrush(QColor("#232336"))
+            p.drawRoundedRect(box, 12, 12)
+            if track.state == "downloading":
+                p.setBrush(QColor("#38305f"))
+                width = max(24, box.width() * track.fraction)
+                p.drawRoundedRect(QRectF(box.x(), box.y(), width, box.height()), 12, 12)
+        y = area.y()
+        p.drawPixmap(10, int(y + 8), self.covers.get(track, 52, 8, track.faded))
+        width = area.width() - 78 - 160
+        color = "#77778c" if track.faded else "white"
+        text(p, 78, y + 31, track.title, font(17, DemiBold), color, width)
+        text(p, 78, y + 52, track.artist, font(14), "#8d8da6", width)
+        color = {"failed": "#ff5c7a", "ready": LIME, "on_player": LIME}.get(
+            track.state, "#a99cff" if track.at_work else "#6b6b80"
+        )
+        text_in(p, box.adjusted(0, 0, -16, 0), RIGHT, track.label(), font(14, DemiBold), color)

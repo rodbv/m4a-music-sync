@@ -1,0 +1,181 @@
+"""What all skins share: the fields, the buttons, the scrolling song list and drawing helpers."""
+
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPolygonF
+from PySide6.QtWidgets import QLineEdit, QPushButton, QScrollArea, QWidget
+
+Black = QFont.Weight.Black
+Bold = QFont.Weight.Bold
+DemiBold = QFont.Weight.DemiBold
+Normal = QFont.Weight.Normal
+CENTER = Qt.AlignmentFlag.AlignCenter
+LEFT = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+
+
+def font(size, weight=Normal, italic=False, family="Fira Sans"):
+    result = QFont(family)
+    result.setPixelSize(int(size))
+    result.setWeight(weight)
+    result.setItalic(italic)
+    return result
+
+
+def text(p, x, y, value, f, color, width=None):
+    """Draw one line. With a width, a long text ends with an ellipsis."""
+    if width is not None:
+        value = QFontMetrics(f).elidedText(value, Qt.TextElideMode.ElideRight, int(width))
+    p.setFont(f)
+    p.setPen(QColor(color))
+    p.drawText(QPointF(x, y), value)
+
+
+def text_in(p, area, align, value, f, color):
+    value = QFontMetrics(f).elidedText(value, Qt.TextElideMode.ElideRight, int(area.width()))
+    p.setFont(f)
+    p.setPen(QColor(color))
+    p.drawText(area, align, value)
+
+
+def polygon(*points):
+    return QPolygonF([QPointF(*point) for point in points])
+
+
+def slanted(x, y, w, h, slant):
+    return polygon((x + slant, y), (x + w + slant, y), (x + w, y + h), (x, y + h))
+
+
+def smooth(p):
+    p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
+
+
+class SongList(QWidget):
+    """Draws only the visible songs, so a long playlist is not slow."""
+
+    def __init__(self, skin):
+        super().__init__()
+        self.skin = skin
+
+    def fit(self, width):
+        rows = -(-len(self.skin.view.tracks) // self.skin.columns)
+        self.setFixedSize(width, rows * self.skin.song_height)
+
+    def area(self, index):
+        width = self.width() / self.skin.columns
+        row, column = divmod(index, self.skin.columns)
+        height = self.skin.song_height
+        return QRectF(column * width, row * height, width, height)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        smooth(p)
+        for index, track in enumerate(self.skin.view.tracks):
+            area = self.area(index)
+            if area.intersects(QRectF(event.rect())):
+                p.save()
+                self.skin.paint_song(p, index, track, area)
+                p.restore()
+
+
+class Skin(QWidget):
+    """A look of the window. Subclasses place the controls and draw the view model."""
+
+    name = ""
+    columns = 1
+    song_height = 60
+    scroll_color = "#555566"
+    labels = {"go": "Baixar", "stop": "Parar", "playlist": "Baixar minha playlist"}
+
+    start = Signal(str)
+    start_playlist = Signal()
+    stop = Signal()
+    choose_skin = Signal(QWidget)
+    open_options = Signal()
+
+    def __init__(self, view, covers):
+        super().__init__()
+        self.view, self.covers = view, covers
+        self.link = QLineEdit(self)
+        self.link.setPlaceholderText("Cole um link do YouTube")
+        self.go = QPushButton(self.labels["go"], self)
+        self.playlist = QPushButton(self.labels["playlist"], self)
+        self.skins = QPushButton("Skins", self)
+        self.options = QPushButton("Opções", self)
+        for button in (self.go, self.playlist, self.skins, self.options):
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.link.returnPressed.connect(self.start_link)
+        self.go.clicked.connect(self.start_or_stop)
+        self.playlist.clicked.connect(self.start_playlist)
+        self.skins.clicked.connect(lambda: self.choose_skin.emit(self.skins))
+        self.options.clicked.connect(self.open_options)
+
+        self.songs = SongList(self)
+        self.scroll = QScrollArea(self)
+        self.scroll.setObjectName("songs")
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll.setWidget(self.songs)
+        self.followed = None
+        self.setStyleSheet(
+            self.style_sheet()
+            + f"""
+            #songs, #songs > QWidget, #songs > QWidget > QWidget {{
+                background: transparent; border: none }}
+            QScrollBar:vertical {{ background: transparent; width: 10px }}
+            QScrollBar::handle:vertical {{ background: {self.scroll_color}; min-height: 30px }}
+            QScrollBar::add-line, QScrollBar::sub-line {{ height: 0 }}
+            QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent }}
+            """
+        )
+
+    def start_link(self):
+        if not self.view.running and self.link.text().strip():
+            self.start.emit(self.link.text().strip())
+
+    def start_or_stop(self):
+        if self.view.running:
+            self.stop.emit()
+        else:
+            self.start_link()
+
+    def refresh(self):
+        """Show the current state of the view model."""
+        self.go.setText(self.labels["stop" if self.view.running else "go"])
+        self.go.setEnabled(not self.view.copying)
+        self.playlist.setEnabled(not self.view.running)
+        self.options.setEnabled(not self.view.running)
+        self.songs.fit(self.scroll.width() - 12)
+        current = self.view.current
+        if current is not self.followed:
+            self.followed = current
+            if current in self.view.tracks:
+                area = self.songs.area(self.view.tracks.index(current)).center()
+                self.scroll.ensureVisible(int(area.x()), int(area.y()), 0, 120)
+        self.update()
+        self.songs.update()
+
+    def resizeEvent(self, _):
+        self.place(self.width(), self.height())
+        self.songs.fit(self.scroll.width() - 12)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        smooth(p)
+        self.paint(p, self.width(), self.height())
+
+    @staticmethod
+    def put(widget, x, y, w, h):
+        widget.setGeometry(QRect(int(x), int(y), int(w), int(h)))
+
+    def style_sheet(self):
+        raise NotImplementedError
+
+    def place(self, w, h):
+        """Set the position of the controls."""
+        raise NotImplementedError
+
+    def paint(self, p, w, h):
+        """Draw everything except the controls and the songs."""
+        raise NotImplementedError
+
+    def paint_song(self, p, index, track, area):
+        raise NotImplementedError
