@@ -1,12 +1,10 @@
 """Everything that talks to YouTube, through yt-dlp."""
 
-import re
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
 
 import yt_dlp
 
-HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"}
+from m4a_music_sync.links import video_id_in
 
 
 class DownloadFailed(Exception):
@@ -21,18 +19,6 @@ class _Silent:
     def debug(self, message): ...
 
     info = warning = error = debug
-
-
-def is_link(text):
-    url = urlparse(text)
-    return url.scheme in ("http", "https") and url.hostname in HOSTS
-
-
-def video_id_in(link):
-    """The id of a link to one video, or None. The playlist part of the link is ignored."""
-    url = urlparse(link)
-    video_id = url.path[1:] if url.hostname == "youtu.be" else parse_qs(url.query).get("v", [""])[0]
-    return video_id if re.fullmatch(r"[\w-]{11}", video_id) else None
 
 
 class YouTube:

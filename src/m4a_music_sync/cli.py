@@ -6,11 +6,12 @@ import sys
 from pathlib import Path
 
 from m4a_music_sync.folders import pick_folder
+from m4a_music_sync.links import clean_link, clean_playlist_link
 from m4a_music_sync.player import drive_label
 from m4a_music_sync.screen import Timeline
 from m4a_music_sync.session import Session
 from m4a_music_sync.settings import Settings, settings_folder
-from m4a_music_sync.youtube import DownloadFailed, is_link
+from m4a_music_sync.youtube import DownloadFailed
 
 QUESTION = """
 Cole um link do YouTube,
@@ -26,11 +27,12 @@ def ask_link(settings, settings_path, ask=input):
             return settings.playlist
         if not text:
             text = ask("Qual é o link da sua playlist? (só precisa uma vez)\n> ").strip()
-            if is_link(text):
+            if text := clean_playlist_link(text):
                 settings.playlist = text
                 settings.save(settings_path)
-        if is_link(text):
-            return text
+                return text
+        elif link := clean_link(text):
+            return link
         print(NOT_A_LINK)
 
 
@@ -108,13 +110,14 @@ def main():
 
     if not shutil.which("ffmpeg"):
         sys.exit("Falta instalar o FFmpeg.")
-    if args.link and not is_link(args.link):
+    given_link = clean_link(args.link or "")
+    if args.link and not given_link:
         sys.exit(NOT_A_LINK)
     settings_path = args.settings_folder / "settings.json"
     settings = Settings.load(settings_path)
     if args.choose_folders or (interactive and not settings.music_folder):
         choose_folders(settings, settings_path)
-    link = args.link or ask_link(settings, settings_path)
+    link = given_link or ask_link(settings, settings_path)
 
     session = Session(settings, args.settings_folder)
     player, copy_error = None, None

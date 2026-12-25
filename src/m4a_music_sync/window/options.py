@@ -13,8 +13,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from m4a_music_sync.links import clean_playlist_link
 from m4a_music_sync.player import drive_label
-from m4a_music_sync.youtube import is_link
 
 
 class Options(QDialog):
@@ -73,11 +73,11 @@ class Options(QDialog):
     def accept(self):
         """Store the options, or say what is wrong and stay open."""
         music, player = self.music.text().strip(), self.player.text().strip()
-        playlist = self.playlist.text().strip()
+        playlist = clean_playlist_link(self.playlist.text())
         if not music:
             self.problem.setText("Escolha a pasta das músicas no PC.")
-        elif playlist and not is_link(playlist):
-            self.problem.setText("O link da playlist não é um link do YouTube.")
+        elif self.playlist.text().strip() and not playlist:
+            self.problem.setText("Esse não é o link de uma playlist do YouTube.")
         elif player and player != self.settings.player_folder and not Path(player).is_dir():
             self.problem.setText("A pasta do player não existe. O player está conectado?")
         else:
@@ -85,5 +85,5 @@ class Options(QDialog):
                 self.settings.player_label = drive_label(player) if player else ""
             self.settings.music_folder = music
             self.settings.player_folder = player
-            self.settings.playlist = playlist
+            self.settings.playlist = playlist or ""
             super().accept()

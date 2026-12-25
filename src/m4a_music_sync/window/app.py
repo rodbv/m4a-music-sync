@@ -9,6 +9,7 @@ from PySide6.QtCore import QPoint, QTimer
 from PySide6.QtGui import QFontDatabase, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QStackedWidget
 
+from m4a_music_sync.links import clean_link
 from m4a_music_sync.session import Session
 from m4a_music_sync.settings import Settings, settings_folder
 from m4a_music_sync.window.controller import Controller
@@ -16,7 +17,6 @@ from m4a_music_sync.window.covers import Covers
 from m4a_music_sync.window.options import Options
 from m4a_music_sync.window.skins import SKINS
 from m4a_music_sync.window.view_model import ViewModel
-from m4a_music_sync.youtube import is_link
 
 FAST, SLOW = 40, 120  # Milliseconds between two pictures, at work and at rest.
 
@@ -73,8 +73,8 @@ class Window(QStackedWidget):
             self.use_skin(chosen.data())
             self.settings.save(self.settings_path)
 
-    def start(self, link):
-        if is_link(link):
+    def start(self, text):
+        if link := clean_link(text):
             self.controller.start(link)
             self.currentWidget().link.clear()
         else:
