@@ -1,7 +1,7 @@
 import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
-from window_tools import LINK, SONG, fake_download, wait
+from window_tools import LINK, SONG, fake_download, unplug, wait
 
 from m4a_music_sync.settings import Settings
 from m4a_music_sync.song import Song
@@ -58,8 +58,7 @@ def test_button_says_what_it_will_do(window, text, label):
 
 def test_player_drawing_says_if_the_player_is_connected(window, tmp_path):
     assert window.view.connection == ("CONECTADO", "ok")
-    (tmp_path / "player").rename(tmp_path / "away")
-    window.controller.look_for_player()
+    unplug(window, tmp_path)
     assert window.view.connection == ("DESCONECTADO", "off")
 
 

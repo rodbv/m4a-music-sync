@@ -39,6 +39,14 @@ def wait(window):
         QApplication.processEvents()
 
 
+def unplug(window, tmp_path):
+    """Take the player away. Windows refuses this while the count of the songs reads the folder."""
+    for _ in range(3):
+        wait(window)
+    (tmp_path / "player").rename(tmp_path / "away")
+    window.controller.look_for_player()
+
+
 def wait_for_search(window):
     window.controller.search_worker.wait()
     for _ in range(3):

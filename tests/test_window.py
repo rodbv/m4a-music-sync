@@ -4,7 +4,7 @@ from collections import namedtuple
 
 import pytest
 from PySide6.QtWidgets import QApplication, QMessageBox
-from window_tools import LINK, SONG, fake_download, run, wait
+from window_tools import LINK, SONG, fake_download, run, unplug, wait
 
 from m4a_music_sync.drives import EjectFailed
 from m4a_music_sync.library import count_songs
@@ -25,8 +25,7 @@ def test_download_is_copied_and_the_player_can_be_ejected(window, tmp_path):
 
 def test_copy_after_the_connection_says_how_many_songs(window, tmp_path):
     controller, view = window.controller, window.view
-    (tmp_path / "player").rename(tmp_path / "away")
-    controller.look_for_player()
+    unplug(window, tmp_path)
     for name in ("One", "Two", "Three"):
         path = tmp_path / "pc" / f"{name}.m4a"
         path.parent.mkdir(exist_ok=True)
@@ -57,8 +56,7 @@ def test_failed_copy_does_not_allow_to_eject(window, tmp_path, monkeypatch):
 
 
 def test_waiting_songs_are_copied_when_the_player_is_connected(window, tmp_path):
-    (tmp_path / "player").rename(tmp_path / "away")
-    window.controller.look_for_player()
+    unplug(window, tmp_path)
     fake_download(window, tmp_path)
     run(window)
     assert window.view.player[:1] == ("CONECTE O PLAYER",)
@@ -171,8 +169,7 @@ def test_youtube_block_returns_the_songs_to_the_results(window):
 
 
 def test_player_connected_during_a_download_is_shown(window, tmp_path):
-    (tmp_path / "player").rename(tmp_path / "away")
-    window.controller.look_for_player()
+    unplug(window, tmp_path)
     window.view.running = True
     (tmp_path / "away").rename(tmp_path / "player")
     window.controller.look_for_player()
@@ -251,8 +248,7 @@ def test_copy_error_disappears_when_the_next_copy_succeeds(window, tmp_path, mon
         broken.setattr("os.fsync", full)
         run(window)
     assert "No space" in window.view.notice
-    (tmp_path / "player").rename(tmp_path / "away")
-    window.controller.look_for_player()
+    unplug(window, tmp_path)
     (tmp_path / "away").rename(tmp_path / "player")
     window.controller.look_for_player()
     wait(window)
@@ -282,8 +278,7 @@ def test_free_space_changes_after_a_copy_and_disappears_without_the_player(
     fake_download(window, tmp_path)
     run(window)
     assert window.view.free_space == "8,0 GB livres (25%)"
-    (tmp_path / "player").rename(tmp_path / "away")
-    window.controller.look_for_player()
+    unplug(window, tmp_path)
     assert window.view.free_space == ""
 
 
@@ -301,8 +296,7 @@ def test_song_count_includes_other_formats_and_grows_after_a_copy(window, tmp_pa
     for _ in range(3):
         wait(window)
     assert window.view.storage[0] == "3 músicas"
-    (tmp_path / "player").rename(tmp_path / "away")
-    window.controller.look_for_player()
+    unplug(window, tmp_path)
     assert window.view.storage == []
 
 
