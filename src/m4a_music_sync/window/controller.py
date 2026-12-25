@@ -4,7 +4,7 @@ from collections import Counter
 
 from PySide6.QtCore import QObject, QTimer
 
-from m4a_music_sync.drives import free_space
+from m4a_music_sync.drives import Mounter, free_space
 from m4a_music_sync.states import SearchIn, Stage, State
 from m4a_music_sync.window.workers import (
     EjectWorker,
@@ -33,6 +33,7 @@ class Controller(QObject):
         self.totals = Counter()  # Of all the songs since the user started the queue.
         self.served_player = None  # The connected player that already had its copy.
         self.queue = []  # Ids of the results that the user clicked.
+        self.mounter = Mounter()
         self.view.search_in = SearchIn(session.settings.search_in)
         self.watch = QTimer(self, interval=2000, timeout=self.look_for_player)
         self.watch.start()
@@ -45,6 +46,7 @@ class Controller(QObject):
         player = self.session.player()
         self.view.player_chosen = bool(self.session.settings.player_folder)
         self.view.player_connected = bool(player)
+        self.mounter.look(self.session.settings.player_folder, connected=bool(player))
         self.view.songs_waiting = len(self.session.to_copy.items)
         if not player:
             self.view.copied, self.view.free_space = False, ""
