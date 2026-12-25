@@ -93,7 +93,11 @@ def _is_same_song(song, hit):
 def improve_with_deezer(song, deezer=_deezer):
     """Use Deezer's names, cover and track number, only when the song surely matches."""
     hits = deezer("search", q=f"{song.artist} {song.title}", limit=10).get("data", [])
-    matches = [hit for hit in hits if _is_same_song(song, hit)]
+    # Some videos are called "Title - Artist".
+    swapped = replace(song, artist=song.title, title=song.artist)
+    matches = [hit for hit in hits if _is_same_song(song, hit)] or [
+        hit for hit in hits if _is_same_song(swapped, hit)
+    ]
     if not matches:
         return song
     same_album = [hit for hit in matches if key(hit["album"]["title"]) == key(song.album)]

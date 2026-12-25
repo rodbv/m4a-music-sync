@@ -36,3 +36,15 @@ def test_deezer_match_gives_album_cover_and_track():
 def test_deezer_song_with_another_duration_is_ignored():
     song = Song("CODA", "BLOODY STREAM", "CODA", 262)
     assert improve_with_deezer(song, fake_deezer(90)) == song
+
+
+def test_video_called_title_then_artist_is_corrected_with_deezer():
+    song = improve_with_deezer(
+        Song("Bloody Stream", "Coda", "Bloody Stream", 262), fake_deezer(260)
+    )
+    assert (song.artist, song.title) == ("Coda", "Bloody Stream")
+
+
+def test_title_and_artist_are_not_swapped_when_the_duration_is_different():
+    song = Song("Bloody Stream", "Coda", "Bloody Stream", 262)
+    assert improve_with_deezer(song, fake_deezer(90)) == song
