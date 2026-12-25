@@ -19,6 +19,7 @@ The texts of the app are in Brazilian Portuguese.
 - Names, album, track number and square cover from Deezer, when it has the same song.
 - No repeated songs: the app compares the songs on the PC, on the player and in the history.
 - Automatic copy when the player is connected, with a clear sign when it is safe to eject.
+- Free space of the player, always visible on its drawing.
 - Nothing is deleted from the player.
 
 ## Install

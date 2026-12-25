@@ -1,10 +1,10 @@
 """Start the work that the user asks for and keep the view model current."""
 
-import shutil
 from collections import Counter
 
 from PySide6.QtCore import QObject, QTimer
 
+from m4a_music_sync.drives import free_space
 from m4a_music_sync.links import video_id_in, video_link
 from m4a_music_sync.states import Stage, State
 from m4a_music_sync.window.workers import EjectWorker, PlaylistWorker, SearchWorker, SyncWorker
@@ -31,17 +31,15 @@ class Controller(QObject):
         """Copy the waiting songs as soon as the user connects the player."""
         if self.view.copying or self.closed:
             return
-        was_connected = self.view.player_connected
         player = self.session.player()
         self.view.player_chosen = bool(self.session.settings.player_folder)
         self.view.player_connected = bool(player)
         self.view.songs_waiting = len(self.session.to_copy.items)
         if not player:
-            self.view.copied = False
+            self.view.copied, self.view.free_space = False, ""
             self.served_player = None
             return
-        if not was_connected:
-            self.view.free_space = f"{shutil.disk_usage(player).free / 1e9:.0f} GB livres"
+        self.view.free_space = free_space(player)
         # A failed copy waits for a new connection, so it does not repeat every two seconds.
         waiting = self.session.to_copy.items and player != self.served_player
         if waiting and not self.view.running:

@@ -50,6 +50,7 @@ def paint_song_on_m2(p, skin, body, outline):
         clock=view.clock,
     )
     paint_connection(p, body, *view.connection)
+    paint_free_space(p, body, view.free_space)
 
 
 def paint_connection(p, body, label, mood):
@@ -69,6 +70,13 @@ def paint_connection(p, body, label, mood):
     p.setBrush(QColor(color) if mood != "off" else Qt.BrushStyle.NoBrush)
     p.drawEllipse(dot, w * 0.02, w * 0.02)
     text_in(p, area.adjusted(w * 0.07, 0, 0, 0), CENTER, label, font(w * 0.062, DemiBold), color)
+
+
+def paint_free_space(p, body, value):
+    w = body.width()
+    area = QRectF(body.x() + w * 0.1, 0, w * 0.8, w * 0.09)
+    area.moveCenter(QPointF(body.center().x(), body.y() + body.height() * 0.6))
+    text_in(p, area, CENTER, value, font(w * 0.056, DemiBold), GRAY)
 
 
 def paint_m2(p, body, outline, track, cover, position, count, seconds, sound, clock):
@@ -102,10 +110,6 @@ def paint_m2(p, body, outline, track, cover, position, count, seconds, sound, cl
     else:
         text_in(p, row(0.24, 20), CENTER, "sem música", small, "#77777f")
     paint_wheel(p, wheel_center(body), w)
-    p.setPen(QColor("#9a9aa2"))
-    p.setFont(font(w * 0.08))
-    p.drawText(row(0.6, 18), LEFT, "⠿")
-    p.drawText(row(0.6, 18), RIGHT, "«")
     paint_glare(p, body)
 
 

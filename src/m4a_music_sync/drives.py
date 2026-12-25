@@ -1,6 +1,7 @@
 """USB drives: find them, name them and eject them. All code that depends on the system is here."""
 
 import os
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -69,6 +70,16 @@ def usb_drives():
                 )
             )
     return drives
+
+
+def free_space(folder):
+    """Free space of the drive of this folder, for the user. Empty if the drive is gone."""
+    try:
+        drive = shutil.disk_usage(folder)
+    except OSError:
+        return ""
+    size = f"{drive.free / 1e9:.1f}".replace(".", ",")
+    return f"{size} GB livres ({drive.free / drive.total:.0%})"
 
 
 def eject(folder, system=sys.platform):
