@@ -17,7 +17,7 @@ STATES = {
     State.ON_PLAYER: "no player",
 }
 ORDERS = {
-    Order.RELEVANCE: "Mais relevantes",
+    Order.RELEVANCE: "Relevantes",
     Order.SHORTEST: "Mais curtas",
     Order.LONGEST: "Mais longas",
 }
@@ -70,6 +70,7 @@ class ViewModel:
         self.sound_track = None
         self.sound_position = 0.0  # Seconds.
         self.order = Order.RELEVANCE
+        self.songs_only = True  # Search YouTube Music, not all the videos.
         self.is_playlist = False  # The results are the songs of a playlist.
         self.tracks = []
         self.start_run()

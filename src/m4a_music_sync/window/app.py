@@ -45,6 +45,7 @@ class Window(QStackedWidget):
             skin.start.connect(self.start)
             skin.download.connect(self.controller.add)
             skin.download_all.connect(self.controller.add_all)
+            skin.switch_search.connect(self.controller.switch_search)
             skin.start_playlist.connect(self.start_playlist)
             skin.stop.connect(self.controller.cancel)
             skin.control.connect(self.sound.use)

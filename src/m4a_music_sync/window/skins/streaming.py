@@ -6,6 +6,7 @@ from PySide6.QtGui import QColor, QLinearGradient
 from m4a_music_sync.states import STAGES, State
 from m4a_music_sync.window.skins.base import (
     CENTER,
+    LEFT,
     RIGHT,
     Black,
     Bold,
@@ -25,6 +26,7 @@ class Streaming(Skin):
     song_height = 70
     scroll_color = "#3a3a52"
     message_color = LIME
+    version_align = LEFT
 
     def style_sheet(self):
         return f"""
@@ -35,7 +37,7 @@ class Streaming(Skin):
                            font: 600 16px "Fira Sans" }}
             QPushButton:hover {{ background: #3a3a55 }}
             #eject {{ background: #3a3a55; border-radius: 15px; font-size: 14px }}
-            #order, #all {{ border-radius: 13px; font-size: 14px }}
+            #kind, #order, #all {{ border-radius: 13px; font-size: 14px }}
             #eject:hover {{ background: #55557a }}
             QPushButton:disabled {{ color: #6b6b80 }}
         """
@@ -53,8 +55,9 @@ class Streaming(Skin):
         self.put(self.go, w - 130, 26, 106, 46)
         self.put(self.message, 282, 72, w - 300, 22)
         self.put(self.eject_button, 38, h - 60, 174, 30)
-        self.put(self.order, w - 184, 137, 160, 27)
-        self.put(self.all, w - 320, 137, 128, 27)
+        self.put(self.kind, w - 134, 137, 110, 27)
+        self.put(self.order, w - 252, 137, 110, 27)
+        self.put(self.all, w - 376, 137, 116, 27)
         self.put(self.scroll, 280, 166, w - 290, h - 176)
 
     def paint(self, p, w, h):

@@ -16,6 +16,10 @@ NOISE = re.compile(
 )
 
 
+# Channels that YouTube makes for songs without a channel of the artist.
+SHARED_CHANNELS = {"Release", "Various Artists"}
+
+
 @dataclass(frozen=True)
 class Song:
     artist: str
@@ -48,6 +52,8 @@ def from_youtube(info):
     if (info.get("channel") or "").endswith(" - Topic"):
         # The artist field of these videos can be in another script than the channel name.
         artist, title = channel, info.get("track") or title
+        if channel in SHARED_CHANNELS and info.get("artists"):
+            artist = " / ".join(info["artists"])
     elif info.get("track") and info.get("artists"):
         artist, title = info["artists"][0], info["track"]
     elif not re.search(r"\s[-–—]\s", title):

@@ -101,7 +101,7 @@ def test_search_without_results_says_so(window):
     window.controller.session.search = lambda words: []
     window.start("zzzz")
     wait(window)
-    assert window.view.notice == "Não achei essa música"
+    assert window.view.notice == "Não achei essa música. Tente no YouTube"
 
 
 def test_download_failed_in_a_search_shows_a_message(window):
@@ -333,3 +333,16 @@ def test_other_player_chosen_in_the_options_gets_its_own_count(window, tmp_path)
     window.controller.look_for_player()
     wait(window)
     assert window.view.storage[0] == "1 música"
+
+
+def test_failure_of_youtube_music_is_said_with_the_results(window):
+    session = window.controller.session
+
+    def search(words):
+        session.music_failed = True
+        return [("abc", "Great Days", SONG)]
+
+    session.search = search
+    window.start("great days")
+    wait(window)
+    assert "O YT Music falhou" in window.view.notice
