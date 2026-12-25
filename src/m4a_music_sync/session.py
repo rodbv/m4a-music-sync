@@ -31,21 +31,25 @@ class Session:
 
     def search(self, words):
         """Video id, YouTube title and song of each result, with the song as a download names it."""
-        return self._previews(YouTube(self.settings.browser).search(words))
-
-    def playlist(self, link):
-        """The same as `search`, for the videos of a playlist."""
-        videos = YouTube(self.settings.browser).videos(link)
-        # A private or deleted video stays in the playlist without a duration.
-        return self._previews([video for video in videos if video.get("duration")])
-
-    def _previews(self, videos):
+        videos = YouTube(self.settings.browser).search(words)
         with ThreadPoolExecutor(max_workers=4) as pool:
             songs = pool.map(preview, videos)
             return [
                 (video["id"], video["title"], song)
                 for video, song in zip(videos, songs, strict=True)
             ]
+
+    def playlist(self, link):
+        """The same as `search`, with the names of YouTube. A long playlist would need too many
+        requests to Deezer, and the download asks Deezer anyway.
+        """
+        videos = YouTube(self.settings.browser).videos(link)
+        # A private or deleted video stays in the playlist without a duration.
+        return [
+            (video["id"], video["title"], with_clean_names(from_youtube(video)))
+            for video in videos
+            if video.get("duration")
+        ]
 
     def sound_address(self, video_id):
         """Address of the sound on YouTube, to play it without a download."""

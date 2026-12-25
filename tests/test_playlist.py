@@ -91,6 +91,5 @@ def test_deleted_video_of_a_playlist_is_left_out(window, monkeypatch):
         {"id": "song", "title": "Great Days", "duration": 250},
     ]
     monkeypatch.setattr(session_module.YouTube, "videos", lambda self, url: videos)
-    monkeypatch.setattr(session_module, "preview", lambda video: SONG)
     songs = window.controller.session.playlist(PLAYLIST)
     assert [video_id for video_id, *_ in songs] == ["song"]
