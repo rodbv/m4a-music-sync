@@ -63,9 +63,19 @@ class Sound(QObject):
             self.media.play()
             self.view.sound = SoundState.PLAYING
 
+    def play_song(self, track):
+        """Play a song of the list, or pause it when it already plays."""
+        self.view.selected = track
+        self.play_or_pause()
+
+    def release_player(self):
+        """Close the file of the player. The system refuses to eject a drive in use."""
+        if self.view.sound_track and self.view.sound_track.file:
+            self.stop()
+
     def move(self, step):
         """Show the next or previous song. It also plays when a song was playing."""
-        tracks = self.view.tracks
+        tracks = self.view.shown
         place = next((n for n, track in enumerate(tracks) if track is self.view.hero), None)
         if place is None:
             # After a new search, the song that plays is not in the list.
@@ -81,7 +91,12 @@ class Sound(QObject):
         self.stop()
         if track.state == State.PLAYLIST:
             return
+        if track.file and self.view.ejecting:
+            return
         self.view.sound_track, self.view.sound_position = track, 0.0
+        if track.file:
+            self.play(QUrl.fromLocalFile(track.file))
+            return
         owned = track.state != State.FOUND or track.video_id in self.session.history
         keys = song_keys(track.artist, track.title)
         file = owned and self.session.file_of(track.video_id, track.path, keys)
@@ -112,7 +127,9 @@ class Sound(QObject):
         self.view.sound_position = 0.0
 
     def follow(self):
-        """Stop when the player shows another song."""
+        """Stop when the player shows another song, or when the user removes its cable."""
+        if not self.view.player_connected:
+            self.release_player()
         if self.view.sound != SoundState.STOPPED and self.view.hero is not self.view.sound_track:
             self.stop()
 

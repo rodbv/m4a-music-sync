@@ -198,6 +198,7 @@ class Night(Skin):
         return {
             State.FOUND: (GREEN, INK),
             State.PLAYLIST: (GREEN, INK),
+            State.STORED: (GREEN, INK),
             State.FAILED: (RED, INK),
             State.READY: ("#1f4a2a", GREEN),
             State.ON_PLAYER: ("#1f4a2a", GREEN),

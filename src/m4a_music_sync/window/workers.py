@@ -6,7 +6,7 @@ import threading
 from PySide6.QtCore import QThread, Signal
 
 from m4a_music_sync.drives import EjectFailed, eject
-from m4a_music_sync.library import count_songs
+from m4a_music_sync.library import list_songs
 from m4a_music_sync.youtube import DownloadFailed
 
 
@@ -66,19 +66,19 @@ class EjectWorker(Worker):
         self.ejected.emit()
 
 
-class CountWorker(Worker):
-    """Count the songs of the player. The folders of a USB drive are slow to read."""
+class ListWorker(Worker):
+    """List the songs of the player. The folders of a USB drive are slow to read."""
 
-    counted = Signal(int)
+    listed = Signal(object, object)
 
     def __init__(self, session, player):
         super().__init__(session)
         self.player = player
 
     def work(self):
-        count = count_songs(self.player, self.cancel.is_set)
-        if count is not None:
-            self.counted.emit(count)
+        songs = list_songs(self.player, self.cancel.is_set)
+        if songs is not None:
+            self.listed.emit(self.player, songs)
 
 
 class SyncWorker(Worker):

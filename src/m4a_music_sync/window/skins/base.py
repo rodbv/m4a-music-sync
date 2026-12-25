@@ -81,6 +81,7 @@ PLACES = {
     SearchIn.SONGS: "Só músicas publicadas",
     SearchIn.VIDEOS: "Tudo, com covers e versões de fãs",
     SearchIn.PLAYLISTS: "Playlists e álbuns",
+    SearchIn.PLAYER: "Todas as músicas do player",
 }
 SONG_HEIGHT = 58
 
@@ -94,39 +95,43 @@ class SongList(QWidget):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def fit(self, width):
-        height = len(self.skin.view.tracks) * SONG_HEIGHT or self.skin.scroll.height()
+        height = len(self.skin.view.shown) * SONG_HEIGHT or self.skin.scroll.height()
         self.setFixedSize(width, height)
 
     def area(self, index):
         return QRectF(0, index * SONG_HEIGHT, self.width(), SONG_HEIGHT)
 
     def mousePressEvent(self, event):
-        for index, track in enumerate(self.skin.view.tracks):
-            area = self.area(index)
-            if area.contains(event.position()):
-                button = self.skin.download_button(area)
-                if track.state == State.PLAYLIST:
-                    self.skin.open_playlist.emit(track.video_id)
-                elif track.state == State.FOUND and button.contains(event.position()):
-                    self.skin.download.emit(track.video_id)
-                else:
-                    self.skin.select.emit(track)
-                self.skin.refresh()
+        index = int(event.position().y() // SONG_HEIGHT)
+        if index >= len(self.skin.view.shown):
+            return
+        track = self.skin.view.shown[index]
+        on_button = self.skin.download_button(self.area(index)).contains(event.position())
+        if track.state == State.PLAYLIST:
+            self.skin.open_playlist.emit(track.video_id)
+        elif track.state == State.FOUND and on_button:
+            self.skin.download.emit(track.video_id)
+        elif track.state == State.STORED and on_button:
+            self.skin.play_song.emit(track)
+        else:
+            self.skin.select.emit(track)
+        self.skin.refresh()
 
     def paintEvent(self, event):
         p = QPainter(self)
         smooth(p)
         view = self.skin.view
-        if not (view.tracks or view.running or view.searching):
-            for line, value in enumerate(HELP):
+        if not view.shown and (view.shows_player or not (view.running or view.searching)):
+            help_lines = [view.player_hint] if view.shows_player else HELP
+            for line, value in enumerate(help_lines):
                 place = QRectF(16, 24 + line * 44, self.width() - 24, 36)
                 text_in(p, place, LEFT, value, font(18, DemiBold), self.skin.message_color)
-        for index, track in enumerate(self.skin.view.tracks):
-            area = self.area(index)
-            if area.intersects(QRectF(event.rect())):
-                p.save()
-                self.skin.paint_song(p, index, track, area)
-                p.restore()
+        first = event.rect().top() // SONG_HEIGHT
+        last = event.rect().bottom() // SONG_HEIGHT
+        for index, track in enumerate(view.shown[first : last + 1], first):
+            p.save()
+            self.skin.paint_song(p, index, track, self.area(index))
+            p.restore()
 
 
 class Skin(QWidget):
@@ -146,6 +151,7 @@ class Skin(QWidget):
     search = Signal(str)
     open_playlist = Signal(str)
     download = Signal(str)
+    play_song = Signal(object)
     download_all = Signal()
     switch_search = Signal(str)
     select = Signal(object)
@@ -163,8 +169,8 @@ class Skin(QWidget):
         self.player_place = None  # Transform and body of the last drawing of the player.
         self.setMouseTracking(True)
         self.words = QLineEdit(self)
-        self.words.setPlaceholderText("Nome da música")
-        self.go = QPushButton(self.case("Buscar"), self)
+        self.words.textChanged.connect(self.filter_player)
+        self.go = QPushButton(self)
         self.stop_button = QPushButton(self.case("Parar"), self)
         self.stop_button.setObjectName("stop")
         self.stop_button.hide()
@@ -200,7 +206,7 @@ class Skin(QWidget):
         ):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.words.returnPressed.connect(self.search_words)
-        self.go.clicked.connect(self.search_words)
+        self.go.clicked.connect(self.search_or_clear)
         self.stop_button.clicked.connect(self.stop)
         self.skins.clicked.connect(lambda: self.choose_skin.emit(self.skins))
         self.options.clicked.connect(self.open_options)
@@ -236,7 +242,20 @@ class Skin(QWidget):
         button.clicked.connect(lambda: self.switch_search.emit(place))
         return button
 
+    def filter_player(self, words):
+        if self.view.shows_player:
+            self.view.filter_player(words)
+            self.scroll.verticalScrollBar().setValue(0)
+            self.refresh()
+
+    def search_or_clear(self):
+        if self.view.shows_player:
+            self.words.clear()
+        self.search_words()
+
     def search_words(self):
+        if self.view.shows_player:
+            return
         if not self.view.searching and self.words.text().strip():
             self.search.emit(self.words.text().strip())
 
@@ -248,15 +267,19 @@ class Skin(QWidget):
         """Show the current state of the view model."""
         self.message.setText(self.view.notice)
         self.go.setEnabled(not self.view.searching)
+        on_player = self.view.shows_player
+        self.go.setText(self.case("Limpar" if on_player else "Buscar"))
+        self.words.setPlaceholderText("Filtrar por nome" if on_player else "Nome da música")
         for place, button in self.places.items():
             button.setChecked(place == self.view.search_in)
             button.setEnabled(not self.view.searching)
-        back = "‹ Voltar" if self.view.is_playlist else SEARCHES[SearchIn.PLAYLISTS]
+        inside = self.view.is_playlist and not on_player
+        back = "‹ Voltar" if inside else SEARCHES[SearchIn.PLAYLISTS]
         self.places[SearchIn.PLAYLISTS].setText(self.case(back))
         results = self.view.results
         self.order.setText(self.case(ORDERS[self.view.order]))
-        self.order.setVisible(len(results) > 1)
-        self.all.setVisible(self.view.is_playlist and len(results) > 1)
+        self.order.setVisible(len(results) > 1 and not on_player)
+        self.all.setVisible(inside and len(results) > 1)
         self.eject_button.setVisible(self.view.can_eject)
         can_stop = self.view.running and not self.view.ejecting
         if can_stop == self.stop_button.isHidden():
@@ -269,8 +292,8 @@ class Skin(QWidget):
         if current is not self.followed:
             self.followed = current
             # During a search, the list must not move away from the results.
-            if current in self.view.tracks and not results:
-                area = self.songs.area(self.view.tracks.index(current)).center()
+            if current in self.view.shown and not results:
+                area = self.songs.area(self.view.shown.index(current)).center()
                 self.scroll.ensureVisible(int(area.x()), int(area.y()), 0, 120)
         self.update()
         self.songs.update()
@@ -308,7 +331,7 @@ class Skin(QWidget):
         self.put(self.skins, right - 188, row, 90, 28)
         self.put(self.options, right - 90, row, 90, 28)
         for number, button in enumerate(self.places.values()):
-            self.put(button, LIST_LEFT + number * 102, TOOLS_TOP, 98, 30)
+            self.put(button, LIST_LEFT + number * 92, TOOLS_TOP, 88, 30)
         self.put(self.all, right - 252, TOOLS_TOP, 130, 30)
         self.put(self.order, right - 114, TOOLS_TOP, 114, 30)
         self.put(self.scroll, LIST_LEFT, LIST_TOP, w - LIST_LEFT - 10, h - LIST_TOP - 88)
@@ -376,7 +399,7 @@ class Skin(QWidget):
         back, front = self.tag_colors(track)
         if back:
             self.paint_tag(p, tag, back)
-        text_in(p, tag, CENTER, track.label().upper(), self.label_font, front)
+        text_in(p, tag, CENTER, self.view.label(track).upper(), self.label_font, front)
 
     # Each skin writes the methods below.
 

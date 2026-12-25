@@ -37,19 +37,22 @@ class Window(QStackedWidget):
         self.sound = Sound(session, self.view, self)
         self.sound.problem.connect(self.show_notice)
         self.updater = Updater(self, Path(folder))
-        covers = Covers(self)
-        self.skins = {key: skin(self.view, covers) for key, skin in SKINS.items()}
+        self.covers = Covers(self)
+        self.covers.reads_files = lambda: self.view.player_connected and not self.view.ejecting
+        self.search_text = ""  # Stays here while the field filters the songs of the player.
+        self.skins = {key: skin(self.view, self.covers) for key, skin in SKINS.items()}
         for skin in self.skins.values():
             self.addWidget(skin)
             skin.search.connect(self.search)
             skin.open_playlist.connect(self.controller.open_playlist)
             skin.download.connect(self.controller.add)
             skin.download_all.connect(self.controller.add_all)
-            skin.switch_search.connect(self.controller.switch_search)
+            skin.switch_search.connect(self.switch_search)
             skin.stop.connect(self.controller.cancel)
             skin.control.connect(self.sound.use)
             skin.select.connect(self.view.select)
-            skin.eject.connect(self.controller.eject)
+            skin.eject.connect(self.eject)
+            skin.play_song.connect(self.sound.play_song)
             skin.choose_skin.connect(self.show_skin_menu)
             skin.open_options.connect(lambda: self.open_options())
         self.use_skin(settings.skin if settings.skin in SKINS else next(iter(SKINS)))
@@ -97,6 +100,23 @@ class Window(QStackedWidget):
         self.controller.search(words)
         self.currentWidget().words.selectAll()
 
+    def switch_search(self, place):
+        """The field has two uses: words for YouTube, and a filter for the songs of the player."""
+        field, filtered = self.currentWidget().words, self.view.shows_player
+        text = field.text()
+        self.controller.switch_search(place)
+        if self.view.shows_player != filtered:
+            field.setText(self.search_text if filtered else "")
+            self.view.filter_player("")
+            self.search_text = text
+        self.currentWidget().scroll.verticalScrollBar().setValue(0)
+        field.setFocus()
+
+    def eject(self):
+        self.sound.release_player()
+        self.covers.reader.release()
+        self.controller.eject()
+
     def choose_folders(self):
         self.open_options(first_run=True)
 
@@ -112,6 +132,7 @@ class Window(QStackedWidget):
             return
         self.hide()
         self.sound.close()
+        self.covers.reader.release()
         self.controller.wait()
         self.updater.close()
         event.accept()

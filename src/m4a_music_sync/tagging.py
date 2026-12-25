@@ -1,8 +1,10 @@
-"""Write tags and cover into the m4a, with ffmpeg."""
+"""Write tags and cover into the m4a, with ffmpeg, and read them from any song."""
 
 import subprocess
 import urllib.request
 from pathlib import Path
+
+import mutagen
 
 
 def _ffmpeg(*args):
@@ -47,3 +49,25 @@ def write_tagged(audio, cover, song, destination):
     partial = destination.with_suffix(".part")
     _ffmpeg(*inputs, *streams, "-c", "copy", "-map_metadata", -1, *metadata, "-f", "ipod", partial)
     partial.replace(destination)
+
+
+def read_song(file):
+    """The bytes of the cover, empty without one, and the duration in seconds.
+
+    Raise FileNotFoundError when the file is gone, for example with the cable of the player.
+    """
+    try:
+        song = mutagen.File(file)
+    except mutagen.MutagenError as error:
+        if not Path(file).exists():
+            raise FileNotFoundError(file) from error
+        return b"", 0
+    if song is None:
+        return b"", 0
+    pictures = [picture.data for picture in getattr(song, "pictures", ())]  # FLAC
+    for name, value in (song.tags or {}).items():
+        if name == "covr":  # M4A
+            pictures += map(bytes, value)
+        elif name.startswith("APIC"):  # MP3
+            pictures.append(value.data)
+    return (pictures[0] if pictures else b""), int(song.info.length)

@@ -37,7 +37,7 @@ def fit_m2(area):
 def paint_song_on_m2(p, skin, body, outline):
     """Draw the player with the large song of the view model on its screen."""
     view = skin.view
-    track, tracks = view.hero, view.tracks
+    track, tracks = view.hero, view.shown
     skin.player_place = p.worldTransform(), body
     sounds = track is not None and track is view.sound_track
     paint_m2(
