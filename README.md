@@ -54,11 +54,12 @@ player yet.
 3. Click a song to see how it will look on the player. The wheel of the drawing plays it and changes
    to the next one, and the blue bar jumps to another point. A song that is not downloaded takes
    about 10 seconds to start.
-4. Press `Baixar` on the songs that you want. They wait in a queue.
+4. Press `Baixar` on the songs that you want. They wait in a queue. You can search for more songs
+   while the queue continues: the corner with the state of the player shows its progress.
 5. Wait for `PODE EJETAR`, press `Ejetar`, and take the cable out when the app says so.
 
 `Baixar playlist` downloads the new songs of the playlist chosen in `Opções`. The playlist must be
-public or unlisted. `Ctrl+T` or the `Skins` button changes the look at any time.
+public or unlisted. While the app works, this button is `Parar`. `Ctrl+T` or the `Skins` button changes the look at any time.
 
 ## Use the terminal
 

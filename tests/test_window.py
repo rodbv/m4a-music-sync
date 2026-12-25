@@ -83,11 +83,11 @@ def test_stop_returns_the_queue_to_the_results(window):
     window.controller.session.download = lambda link, cancelled, **_: (
         window.controller.worker.cancel.wait(5) and Result()
     )
-    window.controller.start(LINK, keep_songs=True)
+    window.controller.add("abc")
     window.controller.add("def")
     window.controller.cancel()
     wait(window)
-    assert [track.state for track in window.view.tracks] == ["found"]
+    assert [track.state for track in window.view.tracks] == ["found", "found"]
     assert not window.view.running
 
 

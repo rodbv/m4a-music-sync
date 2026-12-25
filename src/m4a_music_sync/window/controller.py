@@ -4,7 +4,7 @@ import shutil
 
 from PySide6.QtCore import QObject, QTimer
 
-from m4a_music_sync.links import video_link
+from m4a_music_sync.links import video_id_in, video_link
 from m4a_music_sync.states import Stage, State
 from m4a_music_sync.window.workers import EjectWorker, SearchWorker, SyncWorker
 
@@ -15,7 +15,7 @@ class Controller(QObject):
     def __init__(self, session, view, parent=None):
         super().__init__(parent)
         self.session, self.view = session, view
-        self.worker = None
+        self.worker = self.search_worker = None
         self.closed = False
         self.copy_error = ""
         self.served_player = None  # The connected player that already had its copy.
@@ -45,21 +45,39 @@ class Controller(QObject):
             self.start()
 
     def search(self, words):
-        """Show the songs that YouTube finds. The user then clicks the right one."""
+        """Show the songs that YouTube finds. The downloads and the copy continue."""
+        if self.view.searching:
+            return
+        self.view.start_search()
+        self.view.searching = True
+        self.view.notice = "Procurando..."
+        self.search_worker = worker = SearchWorker(self.session, words)
+        worker.found.connect(self.on_found)
+        worker.error.connect(self.on_search_error)
+        worker.finished.connect(self.on_search_finished)
+        worker.start()
+
+    def open_link(self, link):
+        """Download a link. During other work, a video waits in the queue. Return False if the
+        link must be tried again later.
+        """
         if not self.view.running:
             self.view.start_run()
-            worker = SearchWorker(self.session, words)
-            worker.found.connect(self.on_found)
-            self.run(worker, "Procurando...")
+            self.view.notice = PREPARING
+            self.start(link)
+        elif video_id := video_id_in(link):
+            self.add(video_id)
+        else:
+            self.view.notice = "Espere as músicas da fila para baixar uma playlist"
+            return False
+        return True
 
-    def start(self, link=None, keep_songs=False):
+    def start(self, link=None):
+        """Download a link and copy the waiting songs. Without a link, only copy."""
         if self.view.running:
             return
         if link:
-            self.view.start_run(keep_songs)
             self.served_player = None
-        # A copy that follows a stopped download keeps the message of the error.
-        notice = PREPARING if link else self.view.notice
         worker = SyncWorker(self.session, link)
         worker.song.connect(self.on_song)
         worker.stage.connect(self.on_stage)
@@ -67,17 +85,22 @@ class Controller(QObject):
         worker.copy_started.connect(self.on_copy_started)
         worker.copied.connect(self.on_copied)
         worker.copy_finished.connect(self.on_copy_finished)
-        self.run(worker, notice)
+        self.run(worker)
 
     def add(self, video_id):
         """Download a search result now, or after the songs that the user chose before."""
+        if self.view.is_unfinished(video_id):
+            return
         self.queue.append(video_id)
         self.view.update_song(video_id, None, State.WAITING)
         if not self.view.running:
+            self.view.selected = None
+            self.view.notice = PREPARING
             self.start_next()
 
     def start_next(self):
-        self.start(video_link(self.queue.pop(0)), keep_songs=True)
+        self.view.start_next_song()
+        self.start(video_link(self.queue.pop(0)))
 
     def eject(self):
         player = self.session.player()
@@ -85,13 +108,13 @@ class Controller(QObject):
             self.view.ejecting = True
             worker = EjectWorker(self.session, player)
             worker.ejected.connect(self.on_ejected)
-            self.run(worker, "Ejetando...")
+            self.view.notice = "Ejetando..."
+            self.run(worker)
 
-    def run(self, worker, notice):
+    def run(self, worker):
         """Start a worker. Its signals must go to methods of this object, which run in the thread
         of the window. Methods of the view model would run in the thread of the worker.
         """
-        self.view.notice = notice
         self.view.running = True
         self.worker = worker
         worker.error.connect(self.on_error)
@@ -114,6 +137,11 @@ class Controller(QObject):
         self.queue.clear()
         return True
 
+    def wait(self):
+        for worker in (self.worker, self.search_worker):
+            if worker:
+                worker.wait()
+
     def on_song(self, video_id, song, state, fraction):
         self.view.update_song(video_id, song, state, fraction)
         if state == State.DOWNLOADING and self.view.notice == PREPARING:
@@ -135,6 +163,8 @@ class Controller(QObject):
         self.served_player = self.session.player()
 
     def on_summary(self, result):
+        if self.queue and not result.blocked:
+            return  # The message of a search stays until the end of the queue.
         new, repeated, failed = map(len, (result.new, result.repeated, result.failed))
         self.view.notice = f"Novas: {new} · Repetidas: {repeated} · Falhas: {failed}"
         if not new + repeated + failed:
@@ -144,11 +174,17 @@ class Controller(QObject):
             self.view.notice = "O YouTube bloqueou por enquanto. Tente mais tarde"
 
     def on_found(self, songs):
-        for result in songs:
-            self.view.show_result(*result)
-        self.view.update_stage(Stage.SEARCH, 1, 1)
+        self.view.show_results(songs)
+        if not self.view.running:
+            self.view.update_stage(Stage.SEARCH, 1, 1)
         found = "Clique em uma música e aperte o play do player para ouvir"
         self.view.notice = found if songs else "Não achei essa música"
+
+    def on_search_error(self, message):
+        self.view.notice = message
+
+    def on_search_finished(self):
+        self.view.searching = False
 
     def on_ejected(self):
         self.view.notice = "Pronto, pode tirar o cabo"

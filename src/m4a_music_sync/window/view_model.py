@@ -17,6 +17,7 @@ STATES = {
     State.ON_PLAYER: "no player",
 }
 AT_WORK = {State.DOWNLOADING, State.PROCESSING, State.COPYING}
+UNFINISHED = {State.WAITING, State.DOWNLOADING, State.PROCESSING}
 
 
 @dataclass
@@ -50,7 +51,8 @@ class Track:
 class ViewModel:
     def __init__(self):
         self.clock = 0.0  # Seconds, for the animations.
-        self.running = False
+        self.running = False  # A download, a copy or an eject. A search has its own flag.
+        self.searching = False
         self.player_chosen = False
         self.player_connected = False
         self.ejecting = False
@@ -59,18 +61,36 @@ class ViewModel:
         self.sound = SoundState.STOPPED
         self.sound_track = None
         self.sound_position = 0.0  # Seconds.
+        self.tracks = []
         self.start_run()
 
-    def start_run(self, keep_songs=False):
-        if not keep_songs:
-            self.tracks = []
-            self._by_video = {}
-        self.current = None
-        self.selected = None
-        self.stages = dict.fromkeys(STAGES, 0.0)
+    def start_run(self):
+        self.keep_only(())
         self.notice = ""
+        self.start_next_song()
+
+    def start_next_song(self):
+        """The list, the selected song and the message stay, because the user may be searching."""
+        self.current = None
+        self.stages = dict.fromkeys(STAGES, 0.0)
         self.copied = False
         self.copying = False
+
+    def start_search(self):
+        """Remove the old results. The songs of a run that continues stay in the list."""
+        if self.running:
+            self.keep_only({*AT_WORK, State.WAITING, State.READY})
+        else:
+            self.start_run()
+
+    def keep_only(self, states):
+        self.tracks = [track for track in self.tracks if track.state in states]
+        self._by_video = {track.video_id: track for track in self.tracks if track.video_id}
+        self.selected = None
+
+    def is_unfinished(self, video_id):
+        track = self._by_video.get(video_id)
+        return bool(track) and track.state in UNFINISHED
 
     def update_song(self, video_id, song, state, fraction=0):
         track = self._by_video.get(video_id)
@@ -91,8 +111,17 @@ class ViewModel:
 
     def show_result(self, video_id, title, song):
         """The list shows the YouTube title, which tells the versions of a song apart."""
+        if video_id in self._by_video:
+            return  # A song of the run that continues, which must keep its state.
         self.update_song(video_id, song, State.FOUND)
         self._by_video[video_id].title = title
+
+    def show_results(self, results):
+        """The results come first, because the user is looking for them."""
+        others = list(self.tracks)
+        for result in results:
+            self.show_result(*result)
+        self.tracks = self.tracks[len(others) :] + others
 
     def update_stage(self, stage, done, total):
         self.stages[stage] = done / total if total else 1.0
@@ -130,8 +159,7 @@ class ViewModel:
     def settle(self, known_videos, queued):
         """After a run, no song stays at work: it is a repeated one, or the user can ask again."""
         for track in self.tracks:
-            unfinished = track.state in (State.WAITING, State.DOWNLOADING, State.PROCESSING)
-            if unfinished and track.video_id not in queued:
+            if track.state in UNFINISHED and track.video_id not in queued:
                 track.state = State.REPEATED if track.video_id in known_videos else State.FOUND
 
     def select(self, track):
@@ -157,13 +185,29 @@ class ViewModel:
         return ("CONECTADO", "ok") if self.player_connected else ("DESCONECTADO", "off")
 
     @property
+    def queue_progress(self):
+        """The song at work and the size of the queue, for a user who looks at other songs."""
+        parts = []
+        if self.current and self.current.at_work:
+            title = self.current.title
+            short = title if len(title) <= 24 else f"{title[:23].rstrip()}…"
+            parts.append(f"{short}: {self.current.label()}")
+        waiting = sum(track.state == State.WAITING for track in self.tracks)
+        if waiting:
+            parts.append(f"mais {waiting} na fila" if parts else f"{waiting} na fila")
+        return " · ".join(parts)
+
+    @property
     def player(self):
         """Title, details and mood ("idle", "busy" or "ok") of the player."""
         waiting = f"{self.songs_waiting} para copiar" if self.songs_waiting else ""
+        if self.running and self.queue_progress:
+            waiting = self.queue_progress
         if self.copying:
-            return "NÃO DESCONECTE", "Copiando as músicas para o player", "busy"
+            return "NÃO DESCONECTE", waiting or "Copiando as músicas para o player", "busy"
         if not self.player_chosen:
-            return "SEM PLAYER", "Escolha a pasta do player nas opções", "idle"
+            hint = "Escolha a pasta do player nas opções"
+            return "SEM PLAYER", self.running and self.queue_progress or hint, "idle"
         if not self.player_connected:
             return "CONECTE O PLAYER", waiting or "Nada para copiar", "idle"
         if self.copied and not self.running and not self.songs_waiting:

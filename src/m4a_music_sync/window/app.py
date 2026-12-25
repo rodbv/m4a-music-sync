@@ -54,7 +54,8 @@ class Window(QStackedWidget):
         self.drawing.start()
 
     def draw(self):
-        moving = self.view.running or self.view.sound in (SoundState.LOADING, SoundState.PLAYING)
+        sound_moves = self.view.sound in (SoundState.LOADING, SoundState.PLAYING)
+        moving = self.view.running or self.view.searching or sound_moves
         interval = FAST if moving else SLOW
         self.sound.follow()
         self.view.clock += self.drawing.interval() / 1000
@@ -90,8 +91,8 @@ class Window(QStackedWidget):
 
     def start(self, text):
         if link := clean_link(text):
-            self.controller.start(link)
-            self.currentWidget().link.clear()
+            if self.controller.open_link(link):
+                self.currentWidget().link.clear()
         elif words := words_to_search(text):
             self.controller.search(words)
             self.currentWidget().link.selectAll()
@@ -102,7 +103,7 @@ class Window(QStackedWidget):
         if not self.settings.playlist:
             self.open_options()
         if self.settings.playlist:
-            self.controller.start(self.settings.playlist)
+            self.controller.open_link(self.settings.playlist)
 
     def choose_folders(self):
         """The first run needs only the folders. The playlist can wait."""
@@ -120,9 +121,7 @@ class Window(QStackedWidget):
             return
         self.hide()
         self.sound.close()
-        worker = self.controller.worker
-        if worker:
-            worker.wait()
+        self.controller.wait()
         event.accept()
 
 

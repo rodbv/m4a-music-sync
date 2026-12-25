@@ -98,7 +98,8 @@ class SongList(QWidget):
     def paintEvent(self, event):
         p = QPainter(self)
         smooth(p)
-        if not self.skin.view.tracks and not self.skin.view.running:
+        view = self.skin.view
+        if not (view.tracks or view.running or view.searching):
             for line, value in enumerate(HELP):
                 place = QRectF(16, 24 + line * 44, self.width() - 24, 36)
                 text_in(p, place, LEFT, value, font(18, DemiBold), self.skin.message_color)
@@ -149,8 +150,8 @@ class Skin(QWidget):
         for button in (self.go, self.playlist, self.skins, self.options, self.eject_button):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.link.returnPressed.connect(self.start_link)
-        self.go.clicked.connect(self.start_or_stop)
-        self.playlist.clicked.connect(self.start_playlist)
+        self.go.clicked.connect(self.start_link)
+        self.playlist.clicked.connect(self.start_playlist_or_stop)
         self.skins.clicked.connect(lambda: self.choose_skin.emit(self.skins))
         self.options.clicked.connect(self.open_options)
 
@@ -177,29 +178,32 @@ class Skin(QWidget):
         return value.upper() if self.capitals else value
 
     def start_link(self):
-        if not self.view.running and self.link.text().strip():
+        if not self.view.searching and self.link.text().strip():
             self.start.emit(self.link.text().strip())
 
-    def start_or_stop(self):
+    def start_playlist_or_stop(self):
         if self.view.running:
             self.stop.emit()
         else:
-            self.start_link()
+            self.start_playlist.emit()
 
     def refresh(self):
         """Show the current state of the view model."""
         action = "Baixar" if clean_link(self.link.text()) else "Buscar"
-        self.go.setText(self.case("Parar" if self.view.running else action))
+        self.go.setText(self.case(action))
         self.message.setText(self.view.notice)
-        self.go.setEnabled(not self.view.copying and not self.view.ejecting)
+        self.go.setEnabled(not self.view.searching)
         self.eject_button.setVisible(self.view.can_eject)
-        self.playlist.setEnabled(not self.view.running)
+        self.playlist.setText(self.case("Parar" if self.view.running else "Baixar playlist"))
+        self.playlist.setEnabled(not self.view.copying and not self.view.ejecting)
         self.options.setEnabled(not self.view.running)
         self.songs.fit(self.scroll.width() - 12)
         current = self.view.current
         if current is not self.followed:
             self.followed = current
-            if current in self.view.tracks:
+            # During a search, the list must not move away from the results.
+            results = any(track.state == State.FOUND for track in self.view.tracks)
+            if current in self.view.tracks and not results:
                 area = self.songs.area(self.view.tracks.index(current)).center()
                 self.scroll.ensureVisible(int(area.x()), int(area.y()), 0, 120)
         self.update()
