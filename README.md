@@ -10,6 +10,9 @@ uv run m4a-music-sync                 # asks for a link, or Enter for the saved 
 uv run m4a-music-sync "LINK"          # a video or a playlist
 ```
 
+The window also searches YouTube: type a song name, spelling mistakes included, and click a
+result to download it. A click on a downloaded song shows it on the drawing of the player.
+
 The window shows the same work with four skins (Cyberpunk, Mangá, Game and Streaming). `Ctrl+T`
 or the `Skins` button changes the skin at any time:
 
@@ -47,7 +50,8 @@ run. A song already on the player is not copied again, and nothing is deleted fr
 
 ## Ideas
 
-- Search by song name, and accept Spotify links as the source of names.
+- Search by song name in the terminal, and accept Spotify links as the source of names.
+- Play the songs in the window.
 - Recognize a repeated song when one source writes the artist in Japanese and the other in Latin
   letters. Today it is downloaded again.
 - Find a better version of a song: first the right version, then an official channel, then the

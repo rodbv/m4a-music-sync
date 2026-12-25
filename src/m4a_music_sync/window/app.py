@@ -9,7 +9,7 @@ from PySide6.QtCore import QPoint, QTimer
 from PySide6.QtGui import QFontDatabase, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QStackedWidget
 
-from m4a_music_sync.links import clean_link
+from m4a_music_sync.links import clean_link, words_to_search
 from m4a_music_sync.session import Session
 from m4a_music_sync.settings import Settings, settings_folder
 from m4a_music_sync.window.controller import Controller
@@ -34,6 +34,7 @@ class Window(QStackedWidget):
         for skin in self.skins.values():
             self.addWidget(skin)
             skin.start.connect(self.start)
+            skin.download.connect(self.download_found)
             skin.start_playlist.connect(self.start_playlist)
             skin.stop.connect(self.controller.cancel)
             skin.choose_skin.connect(self.show_skin_menu)
@@ -77,8 +78,18 @@ class Window(QStackedWidget):
         if link := clean_link(text):
             self.controller.start(link)
             self.currentWidget().link.clear()
+        elif words := words_to_search(text):
+            self.controller.search(words)
         else:
             self.view.notice = "Isso não é um link do YouTube"
+
+    def download_found(self, video_id):
+        """The other results stay in the list, so the user can choose more than one."""
+        if self.view.running:
+            self.view.notice = "Espere esta música terminar"
+        else:
+            link = f"https://www.youtube.com/watch?v={video_id}"
+            self.controller.start(link, keep_songs=True)
 
     def start_playlist(self):
         if not self.settings.playlist:

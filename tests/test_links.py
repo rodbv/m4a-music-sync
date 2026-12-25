@@ -1,6 +1,6 @@
 import pytest
 
-from m4a_music_sync.links import clean_link, clean_playlist_link
+from m4a_music_sync.links import clean_link, clean_playlist_link, words_to_search
 
 VIDEO = "https://www.youtube.com/watch?v=xwTPvcPYaOo"
 PLAYLIST = "https://www.youtube.com/playlist?list=PL1"
@@ -62,3 +62,18 @@ def test_text_without_a_video_or_playlist_gives_none(text):
 )
 def test_playlist_field_takes_the_playlist_and_refuses_a_single_video(text, expected):
     assert clean_playlist_link(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (" the chain fleetwod ", "the chain fleetwod"),
+        (GOOGLE, "the chain fleetwod youtube"),
+        ("https://www.youtube.com/results?search_query=great+days", "great days"),
+        ("https://open.spotify.com/track/1", None),
+        ("https://www.youtube.com/", None),
+        ("  ", None),
+    ],
+)
+def test_words_to_search(text, expected):
+    assert words_to_search(text) == expected

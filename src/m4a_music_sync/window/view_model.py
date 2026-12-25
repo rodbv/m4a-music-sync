@@ -5,6 +5,7 @@ from pathlib import Path
 
 STAGES = {"search": "Procurar", "download": "Baixar", "process": "Arrumar", "copy": "Copiar"}
 STATES = {
+    "found": "baixar",
     "waiting": "na fila",
     "downloading": "baixando",
     "processing": "arrumando",
@@ -23,6 +24,7 @@ class Track:
     artist: str = ""
     cover_url: str = ""
     path: str = ""
+    video_id: str = ""
     duration: int = 0
     state: str = "waiting"
     fraction: float = 0
@@ -36,8 +38,12 @@ class Track:
         return self.state in ("repeated", "failed")
 
     def label(self, names=STATES):
-        percent = f" {self.fraction:.0%}" if self.state == "downloading" else ""
-        return names.get(self.state, STATES[self.state]) + percent
+        detail = ""
+        if self.state == "downloading":
+            detail = f" {self.fraction:.0%}"
+        elif self.state == "found":
+            detail = f" {self.duration // 60}:{self.duration % 60:02d}"
+        return names.get(self.state, STATES[self.state]) + detail
 
 
 class ViewModel:
@@ -50,20 +56,21 @@ class ViewModel:
         self.songs_waiting = 0
         self.start_run()
 
-    def start_run(self):
-        self.tracks = []
+    def start_run(self, keep_songs=False):
+        if not keep_songs:
+            self.tracks = []
+            self._by_video = {}
         self.current = None
         self.selected = None
         self.stages = dict.fromkeys(STAGES, 0.0)
         self.notice = ""
         self.copied = False
         self.copying = False
-        self._by_video = {}
 
     def update_song(self, video_id, song, state, fraction=0):
         track = self._by_video.get(video_id)
         if not track:
-            track = self._by_video[video_id] = Track(f"youtu.be/{video_id}")
+            track = self._by_video[video_id] = Track(f"youtu.be/{video_id}", video_id=video_id)
             self.tracks.append(track)
         if song:
             track.title, track.artist, track.path = song.title, song.artist, song.path
@@ -73,6 +80,9 @@ class ViewModel:
             track.cover_url = (
                 song.cover_url if deezer else f"https://i.ytimg.com/vi/{video_id}/mqdefault.jpg"
             )
+        if state == "found":
+            # Only a downloaded song has a file, with the corrected name.
+            track.path = ""
         track.state, track.fraction = state, fraction
         if track.at_work:
             self.current = track

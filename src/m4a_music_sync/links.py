@@ -41,6 +41,21 @@ def clean_playlist_link(text):
     return None if link and video_id_in(link) else link
 
 
+def words_to_search(text):
+    """The song name in the text, or None when the text is a link to something else.
+
+    The address of a results page of Google or YouTube gives the words of that search.
+    """
+    url = _url_in(text)
+    if not url:
+        return text.strip() or None
+    if GOOGLE.fullmatch(url.hostname or ""):
+        return _parameter(url.query, "q") or None
+    if url.hostname in YOUTUBE:
+        return _parameter(url.query, "search_query") or None
+    return None
+
+
 def video_id_in(link):
     """The id of a link to one video, or None. The playlist part of the link is ignored."""
     return _video_id(urlparse(link))

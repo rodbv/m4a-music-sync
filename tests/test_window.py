@@ -113,15 +113,61 @@ def test_private_link_shows_a_message(window):
     assert "Não consegui abrir" in window.view.notice
 
 
-def test_text_that_is_not_a_link_starts_nothing(window):
-    window.start("bloody stream")
+def wait(window):
+    window.controller.worker.wait()
+    for _ in range(3):
+        QApplication.processEvents()
+
+
+def test_name_shows_the_results_and_a_click_downloads_that_one(window, tmp_path):
+    other = Song("Someone", "Great Days (Cover)", "Great Days (Cover)")
+    session = window.controller.session
+    session.search = lambda words: [("abc", SONG), ("def", other)]
+    fake_download(window, tmp_path)
+    download, links = session.download, []
+    session.download = lambda link, **events: links.append(link) or download(link, **events)
+    window.start("great dais")
+    wait(window)
+    assert [track.state for track in window.view.tracks] == ["found", "found"]
+    assert not links
+
+    window.show()
+    skin = window.currentWidget()
+    skin.refresh()
+    place = skin.songs.area(0).center().toPoint()
+    QTest.mouseClick(skin.songs, Qt.MouseButton.LeftButton, pos=place)
+    wait(window)
+    assert links == ["https://www.youtube.com/watch?v=abc"]
+    assert [track.state for track in window.view.tracks] == ["on_player", "found"]
+
+
+def test_search_without_results_says_so(window):
+    window.controller.session.search = lambda words: []
+    window.start("zzzz")
+    wait(window)
+    assert window.view.notice == "Não achei essa música"
+
+
+def test_search_without_internet_shows_a_message(window):
+    def search(words):
+        raise DownloadFailed("no network")
+
+    window.controller.session.search = search
+    window.start("great days")
+    wait(window)
+    assert "A busca falhou" in window.view.notice
+    assert not window.view.running
+
+
+def test_link_to_another_site_starts_nothing(window):
+    window.start("https://open.spotify.com/track/1")
     assert not window.view.running
     assert "não é um link" in window.view.notice
 
 
 @pytest.mark.parametrize("skin", SKINS)
 def test_every_skin_draws_every_song_state(window, skin):
-    states = "waiting downloading processing ready repeated failed copying on_player".split()
+    states = "found waiting downloading processing ready repeated failed copying on_player".split()
     for number, state in enumerate(states):
         window.view.update_song(str(number), SONG, state, 0.5)
     window.use_skin(skin)

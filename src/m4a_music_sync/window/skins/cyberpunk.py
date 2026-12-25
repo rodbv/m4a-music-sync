@@ -176,6 +176,8 @@ class Cyberpunk(Skin):
         label, back, front = TAGS.get(
             track.state, (track.label().upper(), "", YELLOW if now else "#6a6a7c")
         )
+        if track.state == "found":
+            back, front = YELLOW, BLACK
         if back:
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(back))

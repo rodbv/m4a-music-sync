@@ -4,6 +4,7 @@ from pathlib import Path
 
 from m4a_music_sync.library import VideoHistory, songs_in
 from m4a_music_sync.player import JsonList, copy_songs, find_player
+from m4a_music_sync.song import from_youtube
 from m4a_music_sync.sync import sync
 from m4a_music_sync.youtube import YouTube
 
@@ -19,6 +20,11 @@ class Session:
     def player(self):
         """The songs folder of the connected player, or None."""
         return find_player(self.settings.player_folder, self.settings.player_label)
+
+    def search(self, words):
+        """Pairs of video id and song. The names are those of YouTube, not yet corrected."""
+        videos = YouTube(self.settings.browser).search(words)
+        return [(video["id"], from_youtube(video)) for video in videos]
 
     def download(self, link, **events):
         """Download the new songs of a link. `events` are the callbacks of `sync`."""

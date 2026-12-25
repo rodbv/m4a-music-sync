@@ -51,7 +51,7 @@ class Game(Skin):
         self.paint_player(p, QRectF(24, 88, 290, bottom - 104))
         states = [track.state for track in self.view.tracks]
         repeated, failed = states.count("repeated"), states.count("failed")
-        new = len(states) - repeated - failed
+        new = len(states) - repeated - failed - states.count("found")
         title = f"LOOT  novas {new} · repetidas {repeated} · falhas {failed}"
         self.box(p, QRectF(330, 88, w - 354, bottom - 104), title)
         self.paint_mission(p, QRectF(24, bottom, w - 48, 108))
@@ -95,6 +95,7 @@ class Game(Skin):
             "repeated": "#3a5560",
             "failed": RED,
             "ready": ORANGE,
+            "found": CYAN,
             "on_player": GREEN,
         }.get(track.state, CYAN if track.at_work else LINE)
         p.setPen(QPen(QColor(color), 3 if track.at_work else 2))

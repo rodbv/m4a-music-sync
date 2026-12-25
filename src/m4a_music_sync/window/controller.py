@@ -16,21 +16,29 @@ class Worker(QThread):
     copied = Signal(str, float, float)
     copy_finished = Signal()
     summary = Signal(object)
+    found = Signal(object)
     error = Signal(str)
 
-    def __init__(self, session, link=None):
-        """Without a link, only copy the waiting songs."""
+    def __init__(self, session, link=None, words=None):
+        """With words, only search. Without words or a link, only copy the waiting songs."""
         super().__init__()
-        self.session, self.link = session, link
+        self.session, self.link, self.words = session, link, words
         self.cancel = threading.Event()
 
     def run(self):
         try:
+            if self.words:
+                self.found.emit(self.session.search(self.words))
+                return
             if self.link:
                 self.download()
             self.copy()
         except DownloadFailed:
-            self.error.emit("Não consegui abrir esse link. Ele existe e não é privado?")
+            self.error.emit(
+                "A busca falhou. A internet está funcionando?"
+                if self.words
+                else "Não consegui abrir esse link. Ele existe e não é privado?"
+            )
         except (OSError, subprocess.SubprocessError) as error:
             self.error.emit(f"Parou por um erro: {error}")
 
@@ -78,14 +86,23 @@ class Controller(QObject):
             if self.session.to_copy.items:
                 self.start()
 
-    def start(self, link=None):
+    def search(self, words):
+        """Show the songs that YouTube finds. The user then clicks the right one."""
+        if not self.view.running:
+            self.view.start_run()
+            self.run(Worker(self.session, words=words), "Procurando...")
+
+    def start(self, link=None, keep_songs=False):
         if self.view.running:
             return
         if link:
-            self.view.start_run()
-        self.view.notice = ""
+            self.view.start_run(keep_songs)
+        self.run(Worker(self.session, link))
+
+    def run(self, worker, notice=""):
+        self.view.notice = notice
         self.view.running = True
-        self.worker = worker = Worker(self.session, link)
+        self.worker = worker
         # Methods of this object run in the window's thread. Those of the view model would not.
         worker.song.connect(self.on_song)
         worker.stage.connect(self.on_stage)
@@ -93,6 +110,7 @@ class Controller(QObject):
         worker.copy_started.connect(self.on_copy_started)
         worker.copy_finished.connect(self.on_copy_finished)
         worker.summary.connect(self.on_summary)
+        worker.found.connect(self.on_found)
         worker.error.connect(self.on_error)
         worker.finished.connect(self.on_finished)
         worker.start()
@@ -125,6 +143,12 @@ class Controller(QObject):
             self.view.notice = "Nenhuma música nova"
         if result.blocked:
             self.view.notice = "O YouTube bloqueou por enquanto. Tente mais tarde"
+
+    def on_found(self, songs):
+        for video_id, song in songs:
+            self.view.update_song(video_id, song, "found")
+        self.view.update_stage("search", 1, 1)
+        self.view.notice = "Clique na música para baixar" if songs else "Não achei essa música"
 
     def on_error(self, message):
         self.view.stop_copy()

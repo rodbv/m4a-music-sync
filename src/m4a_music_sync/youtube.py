@@ -48,6 +48,12 @@ class YouTube:
         info = self._extract(url, extract_flat="in_playlist")
         return list(info["entries"]) if "entries" in info else [info]
 
+    def search(self, words, count=8):
+        """The best results of YouTube, which accepts spelling mistakes."""
+        info = self._extract(f"ytsearch{count}:{words}", extract_flat=True)
+        # A live stream has no duration.
+        return [video for video in info["entries"] if video.get("duration")]
+
     def info(self, video_id):
         return self._extract(f"https://www.youtube.com/watch?v={video_id}")
 

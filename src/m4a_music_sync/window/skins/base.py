@@ -69,7 +69,10 @@ class SongList(QWidget):
     def mousePressEvent(self, event):
         for index, track in enumerate(self.skin.view.tracks):
             if self.area(index).contains(event.position()):
-                self.skin.view.select(track)
+                if track.state == "found":
+                    self.skin.download.emit(track.video_id)
+                else:
+                    self.skin.view.select(track)
                 self.skin.refresh()
 
     def paintEvent(self, event):
@@ -93,6 +96,7 @@ class Skin(QWidget):
     labels = {"go": "Baixar", "stop": "Parar", "playlist": "Baixar minha playlist"}
 
     start = Signal(str)
+    download = Signal(str)
     start_playlist = Signal()
     stop = Signal()
     choose_skin = Signal(QWidget)
@@ -102,7 +106,7 @@ class Skin(QWidget):
         super().__init__()
         self.view, self.covers = view, covers
         self.link = QLineEdit(self)
-        self.link.setPlaceholderText("Cole um link do YouTube")
+        self.link.setPlaceholderText("Nome da música ou link")
         self.go = QPushButton(self.labels["go"], self)
         self.playlist = QPushButton(self.labels["playlist"], self)
         self.skins = QPushButton("Skins", self)

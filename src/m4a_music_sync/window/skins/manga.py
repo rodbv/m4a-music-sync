@@ -141,7 +141,7 @@ class Manga(Skin):
         color = "#8f80aa" if track.faded else "white"
         text_in(p, name, CENTER, track.title.upper(), font(15, Black, True), color)
         label, back = STAMPS.get(track.state, (track.label().upper(), GOLD))
-        if track.at_work or track.state in STAMPS:
+        if track.at_work or track.state == "found" or track.state in STAMPS:
             p.translate(x + size / 2, y + size - 20)
             p.rotate(-6)
             stamp = QRectF(-size * 0.42, -14, size * 0.84, 28)
