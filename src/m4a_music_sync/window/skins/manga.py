@@ -132,12 +132,24 @@ class Manga(Skin):
         area = QRectF(w * 0.4, h - 58, w * 0.6 - 28, 50)
         text_in(p, area, RIGHT, info, font(17, Bold), front)
 
+    @staticmethod
+    def cover_size(area):
+        return int(min(area.width() - 18, area.height() - 44))
+
+    def download_button(self, area):
+        size = self.cover_size(area)
+        button = QRectF(0, 0, size * 0.84, 40)
+        button.moveCenter(QPointF(area.center().x(), area.y() + 6 + size - 20))
+        return button
+
     def paint_song(self, p, index, track, area):
-        size = int(min(area.width() - 18, area.height() - 44))
+        size = self.cover_size(area)
         x, y = area.x() + (area.width() - size) / 2, area.y() + 6
         p.drawPixmap(int(x), int(y), self.covers.get(track, size, 0, track.faded))
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setPen(QPen(QColor(GOLD if track.at_work else "black"), 6 if track.at_work else 4))
+        selected = track is self.view.selected
+        border = GOLD if track.at_work else TEAL if selected else "black"
+        p.setPen(QPen(QColor(border), 6 if track.at_work or selected else 4))
         p.drawRect(QRectF(x, y, size, size))
         name = QRectF(area.x() + 4, y + size + 4, area.width() - 8, 26)
         color = "#8f80aa" if track.faded else "white"

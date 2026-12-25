@@ -164,10 +164,12 @@ class Controller(QObject):
             self.view.notice = "O YouTube bloqueou por enquanto. Tente mais tarde"
 
     def on_found(self, songs):
-        for video_id, song in songs:
-            self.view.update_song(video_id, song, "found")
+        for result in songs:
+            self.view.show_result(*result)
         self.view.update_stage("search", 1, 1)
-        self.view.notice = "Clique na música para baixar" if songs else "Não achei essa música"
+        self.view.notice = (
+            "Aperte BAIXAR nas músicas que você quer" if songs else "Não achei essa música"
+        )
 
     def on_error(self, message):
         self.view.stop_copy()

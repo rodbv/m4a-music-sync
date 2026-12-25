@@ -53,7 +53,7 @@ def smooth(p):
 
 HELP = (
     "1. Digite o nome de uma música ou cole um link do YouTube",
-    "2. Clique nas músicas que você quer baixar",
+    "2. Aperte BAIXAR nas músicas que você quer",
     "3. Conecte o player: as músicas vão para ele sozinhas",
 )
 
@@ -79,8 +79,10 @@ class SongList(QWidget):
 
     def mousePressEvent(self, event):
         for index, track in enumerate(self.skin.view.tracks):
-            if self.area(index).contains(event.position()):
-                if track.state == "found":
+            area = self.area(index)
+            if area.contains(event.position()):
+                button = self.skin.download_button(area)
+                if track.state == "found" and button.contains(event.position()):
                     self.skin.download.emit(track.video_id)
                 else:
                     self.skin.view.select(track)
@@ -209,6 +211,10 @@ class Skin(QWidget):
 
     def paint(self, p, w, h):
         """Draw everything except the controls and the songs."""
+        raise NotImplementedError
+
+    def download_button(self, area):
+        """The part of a search result that downloads it. The rest only selects the song."""
         raise NotImplementedError
 
     def paint_song(self, p, index, track, area):

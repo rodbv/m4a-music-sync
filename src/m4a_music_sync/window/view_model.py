@@ -80,12 +80,14 @@ class ViewModel:
             track.cover_url = (
                 song.cover_url if deezer else f"https://i.ytimg.com/vi/{video_id}/mqdefault.jpg"
             )
-        if state == "found":
-            # Only a downloaded song has a file, with the corrected name.
-            track.path = ""
         track.state, track.fraction = state, fraction
         if track.at_work:
             self.current = track
+
+    def show_result(self, video_id, title, song):
+        """The list shows the YouTube title, which tells the versions of a song apart."""
+        self.update_song(video_id, song, "found")
+        self._by_video[video_id].title = title
 
     def update_stage(self, stage, done, total):
         self.stages[stage] = done / total if total else 1.0
@@ -93,7 +95,11 @@ class ViewModel:
     def update_copy(self, name, done, total):
         """`name` is the file at work, as Artist/Album/NN - Title.m4a."""
         self.update_stage("copy", done, total)
-        track = next((track for track in self.tracks if track.path == name), None)
+        # Another version in the search results can have the same path.
+        track = next(
+            (track for track in self.tracks if track.path == name and track.state != "found"),
+            None,
+        )
         if not track:
             path = Path(name)
             title = path.stem.split(" - ", 1)[-1]

@@ -4,7 +4,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QEventLoop, Qt, QTimer
+from PySide6.QtCore import QEventLoop, QPoint, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -119,10 +119,12 @@ def wait(window):
         QApplication.processEvents()
 
 
-def test_name_shows_the_results_and_a_click_downloads_that_one(window, tmp_path):
+@pytest.mark.parametrize("skin", SKINS)
+def test_click_on_a_result_only_selects_it_and_its_button_downloads_it(window, tmp_path, skin):
+    window.use_skin(skin)
     other = Song("Someone", "Great Days (Cover)", "Great Days (Cover)")
     session = window.controller.session
-    session.search = lambda words: [("abc", SONG), ("def", other)]
+    session.search = lambda words: [("abc", "GREAT DAYS", SONG), ("def", "cover", other)]
     fake_download(window, tmp_path)
     download, links = session.download, []
     session.download = lambda link, **events: links.append(link) or download(link, **events)
@@ -134,11 +136,31 @@ def test_name_shows_the_results_and_a_click_downloads_that_one(window, tmp_path)
     window.show()
     skin = window.currentWidget()
     skin.refresh()
-    place = skin.songs.area(0).center().toPoint()
-    QTest.mouseClick(skin.songs, Qt.MouseButton.LeftButton, pos=place)
+    area = skin.songs.area(0)
+    cover = area.topLeft().toPoint() + QPoint(30, 30)
+    QTest.mouseClick(skin.songs, Qt.MouseButton.LeftButton, pos=cover)
+    assert window.view.selected is window.view.tracks[0]
+    assert not links
+
+    button = skin.download_button(area).center().toPoint()
+    QTest.mouseClick(skin.songs, Qt.MouseButton.LeftButton, pos=button)
     wait(window)
     assert links == ["https://www.youtube.com/watch?v=abc"]
     assert [track.state for track in window.view.tracks] == ["on_player", "found"]
+
+
+def test_result_shows_the_file_as_the_download_names_it(window):
+    window.view.show_result("abc", "Coda - GREAT DAYS (Official Video) [4K]", SONG)
+    track = window.view.hero
+    assert track.title == "Coda - GREAT DAYS (Official Video) [4K]"
+    assert m2.file_name(track) == "01 - Great Days.m4a"
+
+
+def test_copy_does_not_change_a_result_with_the_same_file(window):
+    window.view.show_result("abc", "live version", SONG)
+    window.view.update_song("def", SONG, "ready")
+    window.view.update_copy(SONG.path, 1, 2)
+    assert [track.state for track in window.view.tracks] == ["found", "copying"]
 
 
 def test_songs_clicked_during_a_download_wait_in_a_queue(window):

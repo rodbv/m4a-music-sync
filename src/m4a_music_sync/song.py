@@ -46,11 +46,6 @@ def channel_name(info):
     return re.sub(r"\s+-\s+Topic$", "", info.get("channel") or info.get("uploader") or "")
 
 
-def found_song(info):
-    """A search result, before the download corrects the names."""
-    return Song(channel_name(info), info["title"], "", int(info["duration"]))
-
-
 def from_youtube(info):
     channel = channel_name(info)
     title = NOISE.sub("", info["title"]).strip() or info["title"]

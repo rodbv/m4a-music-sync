@@ -4,6 +4,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QLinearGradient
 
 from m4a_music_sync.window.skins.base import (
+    CENTER,
     RIGHT,
     Black,
     Bold,
@@ -97,10 +98,13 @@ class Streaming(Skin):
         p.setFont(font(14))
         p.drawText(QRectF(38, h - 84, 178, 58), wrap, info)
 
+    def download_button(self, area):
+        return QRectF(area.right() - 138, area.center().y() - 18, 122, 34)
+
     def paint_song(self, p, index, track, area):
         box = area.adjusted(0, 2, -6, -4)
         p.setPen(Qt.PenStyle.NoPen)
-        if track.at_work:
+        if track.at_work or track is self.view.selected:
             p.setBrush(QColor("#232336"))
             p.drawRoundedRect(box, 12, 12)
             if track.state == "downloading":
@@ -113,7 +117,14 @@ class Streaming(Skin):
         color = "#77778c" if track.faded else "white"
         text(p, 78, y + 31, track.title, font(17, DemiBold), color, width)
         text(p, 78, y + 52, track.artist, font(14), "#8d8da6", width)
-        color = {"found": "white", "failed": "#ff5c7a", "ready": LIME, "on_player": LIME}.get(
+        color = {"failed": "#ff5c7a", "ready": LIME, "on_player": LIME}.get(
             track.state, "#a99cff" if track.at_work else "#6b6b80"
         )
+        if track.state == "found":
+            button = self.download_button(area)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(PURPLE))
+            p.drawRoundedRect(button, 17, 17)
+            text_in(p, button, CENTER, track.label().capitalize(), font(14, DemiBold), "white")
+            return
         text_in(p, box.adjusted(0, 0, -16, 0), RIGHT, track.label(), font(14, DemiBold), color)

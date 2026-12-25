@@ -159,10 +159,15 @@ class Cyberpunk(Skin):
         area = QRectF(w * 0.42, h - 68, w * 0.58 - 24, 68)
         text_in(p, area, RIGHT, info, mono(14), front)
 
+    def download_button(self, area):
+        return QRectF(area.right() - 144, area.center().y() - 13, 126, 26)
+
     def paint_song(self, p, index, track, area):
         now, y = track.at_work, area.y() + 3
         width, height = area.width() - 4, area.height() - 7
-        p.setPen(QPen(QColor(YELLOW if now else "#2b2b38"), 2 if now else 1))
+        selected = track is self.view.selected
+        border = YELLOW if now else CYAN if selected else "#2b2b38"
+        p.setPen(QPen(QColor(border), 2 if now or selected else 1))
         p.setBrush(QColor("#22200a" if now else "#111119"))
         p.drawPolygon(cut(2, y, width, height, 10))
         if track.state == "downloading":
@@ -173,7 +178,7 @@ class Cyberpunk(Skin):
         color = "#6a6a7c" if track.faded else YELLOW if now else "white"
         text(p, 96, y + 21, track.title.upper(), font(17, Black), color, width - 250)
         text(p, 96, y + 40, track.artist, mono(12, Normal), "#8d8da0", width - 250)
-        tag = QRectF(width - 140, y + height / 2 - 12, 126, 24)
+        tag = self.download_button(area)
         label, back, front = TAGS.get(
             track.state, (track.label().upper(), "", YELLOW if now else "#6a6a7c")
         )

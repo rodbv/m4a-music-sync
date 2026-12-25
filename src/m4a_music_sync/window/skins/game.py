@@ -91,19 +91,27 @@ class Game(Skin):
                 block = QRectF(x + n * width / blocks, area.y() + 66, width / blocks - 3, 22)
                 p.fillRect(block, QColor(color if n < round(done * blocks) else "#0f2430"))
 
+    def download_button(self, area):
+        box = area.adjusted(2, 2, -10, -10)
+        left = box.x() + self.cover_size(box) + 16
+        return QRectF(left, box.y() + 72, box.right() - left - 8, 28)
+
+    @staticmethod
+    def cover_size(box):
+        return int(min(box.height() - 20, box.width() * 0.38))
+
     def paint_song(self, p, index, track, area):
         box = area.adjusted(2, 2, -10, -10)
         color = {
             "repeated": "#3a5560",
             "failed": RED,
             "ready": ORANGE,
-            "found": CYAN,
             "on_player": GREEN,
-        }.get(track.state, CYAN if track.at_work else LINE)
+        }.get(track.state, CYAN if track.at_work or track is self.view.selected else LINE)
         p.setPen(QPen(QColor(color), 3 if track.at_work else 2))
         p.setBrush(QColor("#143445" if track is self.view.selected else "#0a1822"))
         p.drawRect(box)
-        size = int(min(box.height() - 20, box.width() * 0.38))
+        size = self.cover_size(box)
         p.drawPixmap(
             int(box.x() + 8), int(box.y() + 8), self.covers.get(track, size, 0, track.faded)
         )
@@ -114,7 +122,12 @@ class Game(Skin):
         p.setClipRect(box)
         p.drawText(QRectF(x, box.y() + 8, width, 38), int(Qt.TextFlag.TextWordWrap), track.title)
         text(p, x, box.y() + 62, track.artist, mono(12, Normal), "#6f97a5", width)
-        text(p, x, box.y() + 84, track.label().upper(), mono(12), color, width)
+        if track.state == "found":
+            button = self.download_button(area)
+            p.fillRect(button, QColor(CYAN))
+            text_in(p, button, CENTER, track.label().upper(), mono(12), "#04090e")
+        else:
+            text(p, x, box.y() + 84, track.label().upper(), mono(12), color, width)
         if track.state == "downloading":
             bar = QRectF(box.x(), box.bottom() - 6, box.width() * track.fraction, 6)
             p.fillRect(bar, QColor(CYAN))

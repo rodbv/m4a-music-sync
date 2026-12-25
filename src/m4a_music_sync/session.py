@@ -1,12 +1,17 @@
 """One user's songs, lists and player: what the terminal and the window share."""
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from m4a_music_sync.library import VideoHistory, songs_in
 from m4a_music_sync.player import JsonList, copy_songs, find_player
-from m4a_music_sync.song import found_song
+from m4a_music_sync.song import from_youtube, improve_with_deezer, with_clean_names
 from m4a_music_sync.sync import sync
 from m4a_music_sync.youtube import YouTube
+
+
+def preview(video):
+    return with_clean_names(improve_with_deezer(from_youtube(video)))
 
 
 class Session:
@@ -22,9 +27,14 @@ class Session:
         return find_player(self.settings.player_folder, self.settings.player_label)
 
     def search(self, words):
-        """Pairs of video id and song, with the full YouTube title to tell versions apart."""
+        """Video id, YouTube title and song of each result, with the song as a download names it."""
         videos = YouTube(self.settings.browser).search(words)
-        return [(video["id"], found_song(video)) for video in videos]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            songs = pool.map(preview, videos)
+            return [
+                (video["id"], video["title"], song)
+                for video, song in zip(videos, songs, strict=True)
+            ]
 
     def download(self, link, **events):
         """Download the new songs of a link. `events` are the callbacks of `sync`."""
