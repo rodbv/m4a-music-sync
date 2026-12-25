@@ -26,8 +26,8 @@ class Settings:
     # Empty until the user chooses. DEFAULT_MUSIC_FOLDER applies meanwhile.
     music_folder: str = ""
     player_folder: str = ""
-    # Label of the player's drive. Windows can change the drive letter.
-    player_label: str = ""
+    # Label of the player's drive, empty for a drive without one, None if unknown.
+    player_label: str | None = None
     playlist: str = ""
     # More folders with songs that must not be downloaded again.
     existing_folders: list[str] = field(default_factory=list)
@@ -62,6 +62,8 @@ class Settings:
             raise BrokenSettings(f"O arquivo {path} tem um erro: falta {{ }}")
         known = {f.name: data[f.name] for f in fields(cls) if f.name in data}
         for name, value in known.items():
+            if name == "player_label" and value is None:
+                continue
             texts = value if name == "existing_folders" else [value]
             if not isinstance(texts, list) or not all(isinstance(text, str) for text in texts):
                 raise BrokenSettings(f"O arquivo {path} tem um erro em {name}")

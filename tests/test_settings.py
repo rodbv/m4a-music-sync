@@ -46,6 +46,12 @@ def test_second_program_with_the_same_settings_gets_no_lock(tmp_path):
     assert lock(tmp_path)
 
 
+def test_unknown_player_label_survives_save_and_load(tmp_path):
+    path = tmp_path / "settings.json"
+    Settings().save(path)
+    assert Settings.load(path).player_label is None
+
+
 def test_unknown_setting_is_ignored(tmp_path):
     path = tmp_path / "settings.json"
     path.write_text('{"skin": "game", "volume": 3}')

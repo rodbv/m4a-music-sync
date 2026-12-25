@@ -29,12 +29,12 @@ def find_player(folder, label, label_of=drive_label, drives=drives):
     """The songs folder of the connected player, or None.
 
     Windows can give the player another letter, or its letter to another drive,
-    so the label decides. Without a label in the settings, the folder is enough.
+    so the label decides. If the settings do not say it (None), the folder is enough.
     """
     if not folder:
         return None
     folder = Path(folder)
-    if folder.is_dir() and (not label or label_of(folder) == label):
+    if folder.is_dir() and (label is None or label_of(folder) == label):
         return folder
     if label:
         for drive in drives():

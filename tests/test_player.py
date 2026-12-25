@@ -98,5 +98,9 @@ def test_deleted_song_leaves_the_list(to_copy, tmp_path):
     assert to_copy.items == []
 
 
-def test_folder_without_a_label_in_the_settings_is_the_player(tmp_path):
-    assert find_player(tmp_path, "", lambda _: "Windows", list) == tmp_path
+def test_unknown_label_accepts_the_drive_at_the_player_folder(tmp_path):
+    assert find_player(tmp_path, None, lambda _: "Windows", list) == tmp_path
+
+
+def test_player_without_a_label_is_not_a_drive_with_one(tmp_path):
+    assert find_player(tmp_path, "", lambda _: "OTHER", list) is None
