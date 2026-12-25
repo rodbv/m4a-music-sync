@@ -49,7 +49,8 @@ class Cyberpunk(Skin):
     name = "Cyberpunk"
     song_height = 56
     scroll_color = YELLOW
-    labels = {"go": "JACK IN", "stop": "ABORTAR", "playlist": "MINHA PLAYLIST >>"}
+    message_color = CYAN
+    capitals = True
 
     def style_sheet(self):
         return f"""
@@ -65,7 +66,6 @@ class Cyberpunk(Skin):
     def __init__(self, view, covers):
         super().__init__(view, covers)
         for button in (self.skins, self.options):
-            button.setText(button.text().upper())
             button.setStyleSheet(
                 f"QPushButton {{ background: #16161f; color: {CYAN}; font-size: 13px }}"
             )
@@ -76,6 +76,7 @@ class Cyberpunk(Skin):
         self.put(self.playlist, w - 224, 20, 200, 46)
         self.put(self.skins, w - 224, 88, 96, 26)
         self.put(self.options, w - 120, 88, 96, 26)
+        self.put(self.message, w - 654, 86, 420, 30)
         left = 370
         self.put(self.scroll, left, 194, w - left - 14, h - 194 - 90)
 

@@ -23,6 +23,7 @@ class Streaming(Skin):
     name = "Streaming"
     song_height = 70
     scroll_color = "#3a3a52"
+    message_color = LIME
 
     def style_sheet(self):
         return f"""
@@ -46,6 +47,7 @@ class Streaming(Skin):
         self.put(self.options, 130, 200, 98, 46)
         self.put(self.link, 280, 26, w - 280 - 144, 46)
         self.put(self.go, w - 130, 26, 106, 46)
+        self.put(self.message, 282, 72, w - 300, 22)
         self.put(self.scroll, 280, 166, w - 290, h - 176)
 
     def paint(self, p, w, h):
@@ -111,7 +113,7 @@ class Streaming(Skin):
         color = "#77778c" if track.faded else "white"
         text(p, 78, y + 31, track.title, font(17, DemiBold), color, width)
         text(p, 78, y + 52, track.artist, font(14), "#8d8da6", width)
-        color = {"failed": "#ff5c7a", "ready": LIME, "on_player": LIME}.get(
+        color = {"found": "white", "failed": "#ff5c7a", "ready": LIME, "on_player": LIME}.get(
             track.state, "#a99cff" if track.at_work else "#6b6b80"
         )
         text_in(p, box.adjusted(0, 0, -16, 0), RIGHT, track.label(), font(14, DemiBold), color)

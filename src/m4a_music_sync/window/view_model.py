@@ -127,15 +127,23 @@ class ViewModel:
         return self.selected or self.current or (self.tracks[0] if self.tracks else None)
 
     @property
+    def connection(self):
+        """Text and mood ("off", "busy" or "ok") of the label on the drawing of the player."""
+        title, _, mood = self.player
+        if mood != "idle":
+            return title, mood
+        return ("CONECTADO", "ok") if self.player_connected else ("DESCONECTADO", "off")
+
+    @property
     def player(self):
         """Title, details and mood ("idle", "busy" or "ok") of the player."""
         waiting = f"{self.songs_waiting} para copiar" if self.songs_waiting else ""
         if self.copying:
             return "NÃO DESCONECTE", "Copiando as músicas para o player", "busy"
         if not self.player_chosen:
-            return "SEM PLAYER", self.notice or "Escolha a pasta do player nas opções", "idle"
+            return "SEM PLAYER", "Escolha a pasta do player nas opções", "idle"
         if not self.player_connected:
-            return "CONECTE O PLAYER", self.notice or waiting or "Nada para copiar", "idle"
+            return "CONECTE O PLAYER", waiting or "Nada para copiar", "idle"
         if self.copied and not self.running and not self.songs_waiting:
-            return "PODE EJETAR", self.notice or "Tudo copiado", "ok"
-        return "PLAYER CONECTADO", self.notice or waiting or self.free_space, "idle"
+            return "PODE EJETAR", "Tudo copiado", "ok"
+        return "PLAYER CONECTADO", waiting or self.free_space, "idle"

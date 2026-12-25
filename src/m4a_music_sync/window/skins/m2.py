@@ -43,6 +43,26 @@ def paint_song_on_m2(p, skin, body, outline):
         count=len(tracks),
         seconds=skin.view.clock,
     )
+    paint_connection(p, body, *skin.view.connection)
+
+
+def paint_connection(p, body, label, mood):
+    """A label between the screen and the wheel. A disconnected player is dark."""
+    w = body.width()
+    p.setPen(Qt.PenStyle.NoPen)
+    if mood == "off":
+        p.setBrush(QColor(0, 0, 0, 150))
+        p.drawRoundedRect(body, w * 0.05, w * 0.05)
+    color = {"off": "#a0a0aa", "busy": "#ff4040", "ok": "#5dff7a"}[mood]
+    area = QRectF(0, 0, w * 0.74, w * 0.125)
+    area.moveCenter(QPointF(body.center().x(), body.y() + body.height() * 0.545))
+    p.setBrush(QColor("#1b1b20"))
+    p.setPen(QPen(QColor(color), 1.5))
+    p.drawRoundedRect(area, area.height() / 2, area.height() / 2)
+    dot = QPointF(area.x() + area.height() * 0.6, area.center().y())
+    p.setBrush(QColor(color) if mood != "off" else Qt.BrushStyle.NoBrush)
+    p.drawEllipse(dot, w * 0.02, w * 0.02)
+    text_in(p, area.adjusted(w * 0.07, 0, 0, 0), CENTER, label, font(w * 0.062, DemiBold), color)
 
 
 def paint_m2(p, body, outline, track, cover, position, count, seconds):

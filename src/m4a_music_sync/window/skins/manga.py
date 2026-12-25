@@ -22,6 +22,7 @@ from m4a_music_sync.window.view_model import STAGES
 
 PINK, GOLD, TEAL, INK = "#ff2e88", "#ffd21f", "#19e3c2", "#140a24"
 STAMPS = {
+    "waiting": ("NA FILA", "#cbbfe0"),
     "repeated": ("JÁ TEM", "#9b8bb8"),
     "failed": ("FALHOU", "#ff4040"),
     "ready": ("PRONTA", TEAL),
@@ -34,7 +35,7 @@ class Manga(Skin):
     columns = 3
     song_height = 190
     scroll_color = GOLD
-    labels = {"go": "VAI!", "stop": "PARA!", "playlist": "MINHA PLAYLIST!"}
+    capitals = True
 
     def style_sheet(self):
         return f"""
@@ -52,6 +53,7 @@ class Manga(Skin):
         self.put(self.playlist, w - 210, 18, 186, 50)
         self.put(self.skins, w - 210, 198, 88, 36)
         self.put(self.options, w - 114, 198, 90, 36)
+        self.put(self.message, w - 636, 68, 420, 22)
         left = 450
         self.put(self.scroll, left, 244, w - left - 14, h - 244 - 88)
 
@@ -141,11 +143,10 @@ class Manga(Skin):
         color = "#8f80aa" if track.faded else "white"
         text_in(p, name, CENTER, track.title.upper(), font(15, Black, True), color)
         label, back = STAMPS.get(track.state, (track.label().upper(), GOLD))
-        if track.at_work or track.state == "found" or track.state in STAMPS:
-            p.translate(x + size / 2, y + size - 20)
-            p.rotate(-6)
-            stamp = QRectF(-size * 0.42, -14, size * 0.84, 28)
-            p.setPen(QPen(QColor("black"), 3))
-            p.setBrush(QColor(back))
-            p.drawRect(stamp)
-            text_in(p, stamp, CENTER, label, font(15, Black, True), "black")
+        p.translate(x + size / 2, y + size - 20)
+        p.rotate(-6)
+        stamp = QRectF(-size * 0.42, -14, size * 0.84, 28)
+        p.setPen(QPen(QColor("black"), 3))
+        p.setBrush(QColor(back))
+        p.drawRect(stamp)
+        text_in(p, stamp, CENTER, label, font(15, Black, True), "black")

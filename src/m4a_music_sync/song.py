@@ -42,8 +42,17 @@ class Song:
         return f"{self.folder}/{self.track:02d} - {file_name(self.title)}.m4a"
 
 
+def channel_name(info):
+    return re.sub(r"\s+-\s+Topic$", "", info.get("channel") or info.get("uploader") or "")
+
+
+def found_song(info):
+    """A search result, before the download corrects the names."""
+    return Song(channel_name(info), info["title"], "", int(info["duration"]))
+
+
 def from_youtube(info):
-    channel = re.sub(r"\s+-\s+Topic$", "", info.get("channel") or info.get("uploader") or "")
+    channel = channel_name(info)
     title = NOISE.sub("", info["title"]).strip() or info["title"]
     if (info.get("channel") or "").endswith(" - Topic"):
         # The artist field of these videos can be in another script than the channel name.

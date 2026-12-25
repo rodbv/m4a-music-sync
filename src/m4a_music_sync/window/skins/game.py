@@ -19,7 +19,8 @@ class Game(Skin):
     columns = 3
     song_height = 124
     scroll_color = LINE
-    labels = {"go": "START", "stop": "STOP", "playlist": "QUEST: MINHA PLAYLIST"}
+    message_color = ORANGE
+    capitals = True
 
     def style_sheet(self):
         return f"""
@@ -38,6 +39,7 @@ class Game(Skin):
         self.put(self.playlist, w - 420, 22, 214, 46)
         self.put(self.skins, w - 196, 22, 80, 46)
         self.put(self.options, w - 106, 22, 82, 46)
+        self.put(self.message, 26, 67, w - 50, 21)
         self.put(self.scroll, 342, 124, w - 342 - 28, h - 124 - 148)
 
     def paint(self, p, w, h):

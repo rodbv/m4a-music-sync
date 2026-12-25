@@ -86,7 +86,7 @@ def test_failed_copy_does_not_allow_to_eject(window, tmp_path, monkeypatch):
     fake_download(window, tmp_path)
     run(window)
     assert window.view.player[0] == "PLAYER CONECTADO"
-    assert "No space" in window.view.player[1]
+    assert "No space" in window.view.notice
     assert [track.state for track in window.view.tracks] == ["ready"]
 
 
@@ -141,6 +141,55 @@ def test_name_shows_the_results_and_a_click_downloads_that_one(window, tmp_path)
     assert [track.state for track in window.view.tracks] == ["on_player", "found"]
 
 
+def test_songs_clicked_during_a_download_wait_in_a_queue(window):
+    links = []
+
+    def download(link, on_song, **_):
+        links.append(link[-3:])
+        on_song(link[-3:], None, "failed")
+        return Result(failed=["x"])
+
+    window.controller.session.download = download
+    for video_id in ("abc", "def", "ghi"):
+        window.view.update_song(video_id, SONG, "found")
+        window.controller.add(video_id)
+    assert [track.state for track in window.view.tracks][1:] == ["waiting", "waiting"]
+    for _ in range(3):
+        wait(window)
+    assert links == ["abc", "def", "ghi"]
+    assert not window.view.running
+
+
+def test_stop_returns_the_queue_to_the_results(window):
+    window.view.update_song("def", SONG, "found")
+    window.controller.session.download = lambda link, cancelled, **_: (
+        window.controller.worker.cancel.wait(5) and Result()
+    )
+    window.controller.start(LINK, keep_songs=True)
+    window.controller.add("def")
+    window.controller.cancel()
+    wait(window)
+    assert [track.state for track in window.view.tracks] == ["found"]
+    assert not window.view.running
+
+
+@pytest.mark.parametrize(
+    ("text", "label"), [("", "BUSCAR"), ("great days", "BUSCAR"), (LINK, "BAIXAR")]
+)
+def test_button_says_what_it_will_do(window, text, label):
+    window.use_skin("cyberpunk")
+    window.currentWidget().link.setText(text)
+    window.currentWidget().refresh()
+    assert window.currentWidget().go.text() == label
+
+
+def test_player_drawing_says_if_the_player_is_connected(window, tmp_path):
+    assert window.view.connection == ("CONECTADO", "ok")
+    (tmp_path / "player").rename(tmp_path / "away")
+    window.controller.look_for_player()
+    assert window.view.connection == ("DESCONECTADO", "off")
+
+
 def test_search_without_results_says_so(window):
     window.controller.session.search = lambda words: []
     window.start("zzzz")
@@ -162,7 +211,7 @@ def test_search_without_internet_shows_a_message(window):
 def test_link_to_another_site_starts_nothing(window):
     window.start("https://open.spotify.com/track/1")
     assert not window.view.running
-    assert "não é um link" in window.view.notice
+    assert "não é do YouTube" in window.view.notice
 
 
 @pytest.mark.parametrize("skin", SKINS)

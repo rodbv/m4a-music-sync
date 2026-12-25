@@ -34,7 +34,7 @@ class Window(QStackedWidget):
         for skin in self.skins.values():
             self.addWidget(skin)
             skin.start.connect(self.start)
-            skin.download.connect(self.download_found)
+            skin.download.connect(self.controller.add)
             skin.start_playlist.connect(self.start_playlist)
             skin.stop.connect(self.controller.cancel)
             skin.choose_skin.connect(self.show_skin_menu)
@@ -80,16 +80,9 @@ class Window(QStackedWidget):
             self.currentWidget().link.clear()
         elif words := words_to_search(text):
             self.controller.search(words)
+            self.currentWidget().link.selectAll()
         else:
-            self.view.notice = "Isso não é um link do YouTube"
-
-    def download_found(self, video_id):
-        """The other results stay in the list, so the user can choose more than one."""
-        if self.view.running:
-            self.view.notice = "Espere esta música terminar"
-        else:
-            link = f"https://www.youtube.com/watch?v={video_id}"
-            self.controller.start(link, keep_songs=True)
+            self.view.notice = "Esse link não é do YouTube. Digite o nome da música"
 
     def start_playlist(self):
         if not self.settings.playlist:

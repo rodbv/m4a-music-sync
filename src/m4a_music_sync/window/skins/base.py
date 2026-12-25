@@ -2,7 +2,9 @@
 
 from PySide6.QtCore import QPointF, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPolygonF
-from PySide6.QtWidgets import QLineEdit, QPushButton, QScrollArea, QWidget
+from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QScrollArea, QWidget
+
+from m4a_music_sync.links import clean_link
 
 Black = QFont.Weight.Black
 Bold = QFont.Weight.Bold
@@ -49,16 +51,25 @@ def smooth(p):
     p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
 
 
+HELP = (
+    "1. Digite o nome de uma música ou cole um link do YouTube",
+    "2. Clique nas músicas que você quer baixar",
+    "3. Conecte o player: as músicas vão para ele sozinhas",
+)
+
+
 class SongList(QWidget):
     """Draws only the visible songs, so a long playlist is not slow."""
 
     def __init__(self, skin):
         super().__init__()
         self.skin = skin
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def fit(self, width):
         rows = -(-len(self.skin.view.tracks) // self.skin.columns)
-        self.setFixedSize(width, rows * self.skin.song_height)
+        height = rows * self.skin.song_height or self.skin.scroll.height()
+        self.setFixedSize(width, height)
 
     def area(self, index):
         width = self.width() / self.skin.columns
@@ -78,6 +89,10 @@ class SongList(QWidget):
     def paintEvent(self, event):
         p = QPainter(self)
         smooth(p)
+        if not self.skin.view.tracks and not self.skin.view.running:
+            for line, value in enumerate(HELP):
+                place = QRectF(16, 24 + line * 44, self.width() - 24, 36)
+                text_in(p, place, LEFT, value, font(18, DemiBold), self.skin.message_color)
         for index, track in enumerate(self.skin.view.tracks):
             area = self.area(index)
             if area.intersects(QRectF(event.rect())):
@@ -93,7 +108,8 @@ class Skin(QWidget):
     columns = 1
     song_height = 60
     scroll_color = "#555566"
-    labels = {"go": "Baixar", "stop": "Parar", "playlist": "Baixar minha playlist"}
+    message_color = "white"
+    capitals = False  # Of the text on the buttons.
 
     start = Signal(str)
     download = Signal(str)
@@ -107,10 +123,12 @@ class Skin(QWidget):
         self.view, self.covers = view, covers
         self.link = QLineEdit(self)
         self.link.setPlaceholderText("Nome da música ou link")
-        self.go = QPushButton(self.labels["go"], self)
-        self.playlist = QPushButton(self.labels["playlist"], self)
-        self.skins = QPushButton("Skins", self)
-        self.options = QPushButton("Opções", self)
+        self.go = QPushButton(self.case("Buscar"), self)
+        self.playlist = QPushButton(self.case("Baixar playlist"), self)
+        self.playlist.setToolTip("Baixa as músicas novas da playlist escolhida nas opções")
+        self.skins = QPushButton(self.case("Skins"), self)
+        self.options = QPushButton(self.case("Opções"), self)
+        self.message = QLabel(self)
         for button in (self.go, self.playlist, self.skins, self.options):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.link.returnPressed.connect(self.start_link)
@@ -128,6 +146,7 @@ class Skin(QWidget):
         self.setStyleSheet(
             self.style_sheet()
             + f"""
+            QLabel {{ color: {self.message_color}; font: 700 15px "Fira Sans" }}
             #songs, #songs > QWidget, #songs > QWidget > QWidget {{
                 background: transparent; border: none }}
             QScrollBar:vertical {{ background: transparent; width: 10px }}
@@ -136,6 +155,9 @@ class Skin(QWidget):
             QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent }}
             """
         )
+
+    def case(self, value):
+        return value.upper() if self.capitals else value
 
     def start_link(self):
         if not self.view.running and self.link.text().strip():
@@ -149,7 +171,9 @@ class Skin(QWidget):
 
     def refresh(self):
         """Show the current state of the view model."""
-        self.go.setText(self.labels["stop" if self.view.running else "go"])
+        action = "Baixar" if clean_link(self.link.text()) else "Buscar"
+        self.go.setText(self.case("Parar" if self.view.running else action))
+        self.message.setText(self.view.notice)
         self.go.setEnabled(not self.view.copying)
         self.playlist.setEnabled(not self.view.running)
         self.options.setEnabled(not self.view.running)

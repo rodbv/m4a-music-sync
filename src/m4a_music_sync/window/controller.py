@@ -8,6 +8,8 @@ from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
 from m4a_music_sync.youtube import DownloadFailed
 
+PREPARING = "Preparando..."
+
 
 class Worker(QThread):
     song = Signal(str, object, str, float)
@@ -66,6 +68,7 @@ class Controller(QObject):
         super().__init__(parent)
         self.session, self.view = session, view
         self.worker = None
+        self.queue = []  # Ids of the results that the user clicked.
         self.watch = QTimer(self, interval=2000, timeout=self.look_for_player)
         self.watch.start()
         self.look_for_player()
@@ -97,7 +100,18 @@ class Controller(QObject):
             return
         if link:
             self.view.start_run(keep_songs)
-        self.run(Worker(self.session, link))
+        self.run(Worker(self.session, link), PREPARING if link else "")
+
+    def add(self, video_id):
+        """Download a search result now, or after the songs that the user chose before."""
+        self.queue.append(video_id)
+        self.view.update_song(video_id, None, "waiting")
+        if not self.view.running:
+            self.start_next()
+
+    def start_next(self):
+        link = f"https://www.youtube.com/watch?v={self.queue.pop(0)}"
+        self.start(link, keep_songs=True)
 
     def run(self, worker, notice=""):
         self.view.notice = notice
@@ -119,10 +133,15 @@ class Controller(QObject):
         """Stop the downloads after the current song. The finished songs are still copied."""
         if self.worker and self.view.running and not self.view.copying:
             self.worker.cancel.set()
+            for video_id in self.queue:
+                self.view.update_song(video_id, None, "found")
+            self.queue.clear()
             self.view.notice = "Parando depois desta música..."
 
     def on_song(self, video_id, song, state, fraction):
         self.view.update_song(video_id, song, state, fraction)
+        if state == "downloading" and self.view.notice == PREPARING:
+            self.view.notice = ""
 
     def on_stage(self, stage, done, total):
         self.view.update_stage(stage, done, total)
@@ -156,4 +175,7 @@ class Controller(QObject):
 
     def on_finished(self):
         self.view.running = False
-        self.look_for_player()
+        if self.queue:
+            self.start_next()
+        else:
+            self.look_for_player()

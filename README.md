@@ -11,7 +11,8 @@ uv run m4a-music-sync "LINK"          # a video or a playlist
 ```
 
 The window also searches YouTube: type a song name, spelling mistakes included, and click a
-result to download it. A click on a downloaded song shows it on the drawing of the player.
+result to download it. More clicks put the songs in a queue. A click on a downloaded song shows
+it on the drawing of the player, which also says if the player is connected.
 
 The window shows the same work with four skins (Cyberpunk, Mangá, Game and Streaming). `Ctrl+T`
 or the `Skins` button changes the skin at any time:
@@ -52,6 +53,7 @@ run. A song already on the player is not copied again, and nothing is deleted fr
 
 - Search by song name in the terminal, and accept Spotify links as the source of names.
 - Play the songs in the window.
+- Show the songs that are on the player when it is connected.
 - Recognize a repeated song when one source writes the artist in Japanese and the other in Latin
   letters. Today it is downloaded again.
 - Find a better version of a song: first the right version, then an official channel, then the
