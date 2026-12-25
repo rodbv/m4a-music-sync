@@ -543,3 +543,21 @@ def test_result_in_the_history_plays_the_file_with_the_name_of_the_history(windo
     window.view.select(window.view.tracks[-1])
     press(window, *PLAY)
     assert media.calls == ["03 - Great Days.m4a", "play"]
+
+
+def test_copy_error_disappears_when_the_next_copy_succeeds(window, tmp_path, monkeypatch):
+    def full(_):
+        raise OSError("No space left on device")
+
+    fake_download(window, tmp_path)
+    with monkeypatch.context() as broken:
+        broken.setattr("os.fsync", full)
+        run(window)
+    assert "No space" in window.view.notice
+    (tmp_path / "player").rename(tmp_path / "away")
+    window.controller.look_for_player()
+    (tmp_path / "away").rename(tmp_path / "player")
+    window.controller.look_for_player()
+    wait(window)
+    assert window.view.player[0] == "PODE EJETAR"
+    assert window.view.notice == ""

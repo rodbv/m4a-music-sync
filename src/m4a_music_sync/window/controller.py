@@ -77,6 +77,7 @@ class Controller(QObject):
         self.session, self.view = session, view
         self.worker = None
         self.closed = False
+        self.copy_error = ""
         self.served_player = None  # The connected player that already had its copy.
         self.queue = []  # Ids of the results that the user clicked.
         self.watch = QTimer(self, interval=2000, timeout=self.look_for_player)
@@ -183,6 +184,8 @@ class Controller(QObject):
 
     def on_copy_finished(self):
         self.view.finish_copy()
+        if self.view.notice == self.copy_error:
+            self.view.notice = ""
 
     def on_copy_started(self):
         self.view.copying = True
@@ -205,6 +208,7 @@ class Controller(QObject):
         self.view.notice = found if songs else "Não achei essa música"
 
     def on_error(self, message):
+        self.copy_error = message if self.view.copying else ""
         self.view.stop_copy()
         self.view.notice = message
 
