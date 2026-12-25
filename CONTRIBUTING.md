@@ -56,6 +56,8 @@ The songs in the pictures are invented. Do not commit pictures with real album c
 ## Make a release
 
 1. Change the version with `uv version 0.2.0`, or the number that comes next, and merge it.
+   Look at the releases first: on the third day of each month, GitHub can publish the last release
+   again with the newest yt-dlp, and that version takes the next number.
 2. Create the tag on `main`: `git tag v0.2.0`, then `git push origin v0.2.0`.
 
 GitHub then builds the Windows installer, installs it, checks the installed program and publishes it

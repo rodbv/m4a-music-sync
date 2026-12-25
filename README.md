@@ -96,16 +96,13 @@ The app keeps `settings.json` in `~/.config/m4a-music-sync` on Linux and in
 
 ## Ideas
 
+- Download two songs at the same time, and return to one if YouTube complains.
 - Add a listen button next to the `Baixar` button of each result.
-- Show and play the songs that are on the player when it is connected, and add new ones from there.
-- Edit the tags of a song in a form, opened with a pencil icon. Later, also change the cover.
-- Edit playlists, with "add to playlist" on each song.
 - Forget a waiting song whose file no longer exists. Today it waits forever if one of the music
   folders is also missing, and the window does not say that the player can be ejected.
 - Name songs better when Deezer does not have them. Today the channel can become the artist, and a
   title such as `Metallica: Master of Puppets (Manchester, England - June 18, 2019)` is cut at the
   hyphen.
-- Build a version each month with the newest yt-dlp.
 - Recognize a repeated song when one source writes the artist in Japanese and the other in Latin
   letters. Today it is downloaded again.
 - Find a better version of a song: first the right version, then an official channel, then the
