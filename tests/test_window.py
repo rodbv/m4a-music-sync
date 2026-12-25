@@ -20,7 +20,28 @@ def test_download_is_copied_and_the_player_can_be_ejected(window, tmp_path):
     run(window)
     assert (tmp_path / "player" / SONG.path).read_text() == "audio"
     assert [track.state for track in window.view.tracks] == ["on_player"]
-    assert window.view.player[0] == "PODE EJETAR"
+    assert window.view.player[:2] == ("PODE EJETAR", "1 música copiada")
+
+
+def test_copy_after_the_connection_says_how_many_songs(window, tmp_path):
+    controller, view = window.controller, window.view
+    (tmp_path / "player").rename(tmp_path / "away")
+    controller.look_for_player()
+    for name in ("One", "Two", "Three"):
+        path = tmp_path / "pc" / f"{name}.m4a"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("audio")
+        controller.session.to_copy.add(path.name)
+    controller.look_for_player()
+    assert view.player[1] == "3 para copiar"
+    details = []
+    show = view.update_copy
+    view.update_copy = lambda *progress: (show(*progress), details.append(view.player[:2]))
+    (tmp_path / "away").rename(tmp_path / "player")
+    controller.look_for_player()
+    wait(window)
+    assert details[0] == ("NÃO DESCONECTE", "Copiando 3 músicas para o player")
+    assert view.player[:2] == ("PODE EJETAR", "3 músicas copiadas")
 
 
 def test_failed_copy_does_not_allow_to_eject(window, tmp_path, monkeypatch):

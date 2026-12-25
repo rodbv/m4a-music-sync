@@ -12,6 +12,7 @@ from m4a_music_sync.window.skins.wheel import BUTTON, MARGIN, PROGRESS, WHEEL, w
 
 WIDTH_TO_HEIGHT = 0.405
 WHITE, GRAY, BLUE = "#f4f4f6", "#c9c9d0", "#2f55ff"
+CONTROLS, PLAY = 0.47, 0.058  # Height of the small play button, and its radius.
 
 
 def clock_text(seconds):
@@ -54,12 +55,19 @@ def paint_song_on_m2(p, skin, body, outline):
 
 
 def paint_connection(p, body, label, mood):
-    """A label between the screen and the wheel. A disconnected player is dark."""
+    """A label between the screen and the wheel. A disconnected player is dark, but not its
+    play buttons, because the sound comes from the computer.
+    """
     w = body.width()
     p.setPen(Qt.PenStyle.NoPen)
     if mood == "off":
         p.setBrush(QColor(0, 0, 0, 90))
-        p.drawRoundedRect(body, w * 0.05, w * 0.05)
+        shade = QPainterPath()  # The circles inside the shape stay without the shade.
+        shade.addRoundedRect(body, w * 0.05, w * 0.05)
+        play = QPointF(body.center().x(), body.y() + body.height() * CONTROLS)
+        shade.addEllipse(play, w * PLAY, w * PLAY)
+        shade.addEllipse(wheel_center(body), w * BUTTON, w * BUTTON)
+        p.drawPath(shade)
     color = {"off": "#a0a0aa", "busy": "#ff4040", "ok": "#5dff7a"}[mood]
     area = QRectF(0, 0, w * 0.74, w * 0.125)
     area.moveCenter(QPointF(body.center().x(), body.y() + body.height() * 0.545))
@@ -108,7 +116,7 @@ def paint_m2(p, body, outline, track, cover, position, count, seconds, sound, cl
         middle = "carregando" if sound == SoundState.LOADING else f"{position:04d}/{count:04d}"
         text_in(p, times, CENTER, middle, tiny, GRAY)
         text_in(p, times, RIGHT, clock_text(track.duration), tiny, GRAY)
-        paint_controls(p, row(0.47, w * 0.13), w, sound, clock)
+        paint_controls(p, row(CONTROLS, w * 0.13), w, sound, clock)
     else:
         text_in(p, row(0.24, 20), CENTER, "sem música", small, "#77777f")
     paint_wheel(p, wheel_center(body), w)
@@ -140,7 +148,7 @@ def paint_progress(p, area, played):
 
 
 def paint_controls(p, area, w, sound, clock):
-    center, radius = area.center(), w * 0.058
+    center, radius = area.center(), w * PLAY
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(QColor(WHITE))
     p.drawEllipse(center, radius, radius)
