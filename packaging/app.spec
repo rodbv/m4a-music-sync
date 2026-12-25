@@ -20,7 +20,7 @@ analysis = Analysis(
         *collect_data_files("m4a_music_sync"),
         (str(tools), "tools"),
         (str(HERE.parent / "LICENSE"), "licenses"),
-        (str(HERE / "THIRD-PARTY.md"), "licenses"),
+        (str(HERE / "licenses"), "licenses"),
     ],
     hiddenimports=["yt_dlp_ejs"],
     # The window does not use the folder dialog of the terminal version.

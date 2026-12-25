@@ -2,7 +2,8 @@
 
 The code of m4a-music-sync has the MIT license. The installer also contains the programs below. Some
 of them have the GPL, so the installer as a whole follows the
-[GNU General Public License, version 3](https://www.gnu.org/licenses/gpl-3.0.html).
+GNU General Public License, version 3. Its text is in `gpl-3.0.txt`, and the text of the LGPL is in
+`lgpl-3.0.txt`.
 
 | Program | License | Source code |
 |---|---|---|
