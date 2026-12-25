@@ -3,6 +3,8 @@ name = "m4a-music-sync"
 version = "0.1.0"
 description = "Download songs from YouTube links and playlists as tagged m4a files for a portable player"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "src/m4a_music_sync/window/fonts/OFL-*.txt"]
 requires-python = ">=3.12"
 dependencies = [
     "pyside6-addons>=6.12.1",
@@ -34,6 +36,7 @@ ignore = ["SIM905"]
 [tool.ruff.lint.per-file-ignores]
 # The platform of Qt must be chosen before its import.
 "tests/test_window.py" = ["E402"]
+"scripts/make_previews.py" = ["E402"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

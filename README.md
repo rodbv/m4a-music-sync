@@ -1,55 +1,75 @@
 # m4a-music-sync
 
-Download songs from YouTube links and playlists as m4a files, with tags and covers, for a
+Search YouTube, download songs as m4a files with tags and covers, and copy the new ones to a
 portable player. Songs that you already have are skipped.
 
-Requires [uv](https://docs.astral.sh/uv/), FFmpeg, and Deno or Node.js on the PATH.
+| | |
+|---|---|
+| ![Cyberpunk skin](docs/images/cyberpunk.png) | ![Mangá skin](docs/images/manga.png) |
+| ![Game skin](docs/images/game.png) | ![Streaming skin](docs/images/streaming.png) |
+
+The texts of the app are in Brazilian Portuguese.
+
+## Features
+
+- Search by name, spelling mistakes included, or paste a link to a video or playlist.
+- Listen to a song before the download.
+- Names, album, track number and square cover from Deezer, when it has the same song.
+- No repeated songs: the app compares the songs on the PC, on the player and in the history.
+- Automatic copy when the player is connected, with a clear sign when it is safe to eject.
+- Nothing is deleted from the player.
+
+## Install
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/),
+   [FFmpeg](https://ffmpeg.org/download.html), and [Deno](https://deno.com) or Node.js. All of them
+   must be on the PATH.
+2. Download the code and open the window:
 
 ```
-uv run m4a-music-sync                 # asks for a link, or Enter for the saved playlist
-uv run m4a-music-sync "LINK"          # a video or a playlist
-```
-
-The window also searches YouTube: type a song name, spelling mistakes included. A click on a song
-shows it on the drawing of the player, which also says if the player is connected. The wheel of
-the drawing plays the song and changes to the next one, and its blue bar jumps to another point.
-A song that is not downloaded takes about 10 seconds to start. The `Baixar`
-button of a result downloads it, or puts it in the queue when another download is running.
-
-The window shows the same work with four skins (Cyberpunk, Mangá, Game and Streaming). `Ctrl+T`
-or the `Skins` button changes the skin at any time:
-
-```
+git clone https://github.com/rodbv/m4a-music-sync
+cd m4a-music-sync
 uv run m4a-music-sync-window
 ```
 
-Playlists must be public or unlisted. Files are saved as `Artist/Album/NN - Title.m4a`.
+The app was tested on Linux with an innioasis M2 player. The Windows version has automated tests
+only.
+
+## Use the window
+
+1. Open `Opções` and choose the folder for the songs on the PC and the music folder of the player.
+2. Type the name of a song, or paste a link.
+3. Click a song to see how it will look on the player. The wheel of the drawing plays it and changes
+   to the next one, and the blue bar jumps to another point. A song that is not downloaded takes
+   about 10 seconds to start.
+4. Press `Baixar` on the songs that you want. They wait in a queue.
+5. Wait for `PODE EJETAR`, then eject the player in the system.
+
+`Baixar playlist` downloads the new songs of the playlist chosen in `Opções`. The playlist must be
+public or unlisted. `Ctrl+T` or the `Skins` button changes the look at any time.
+
+## Use the terminal
+
+```
+uv run m4a-music-sync                    # asks for a link, or Enter for the saved playlist
+uv run m4a-music-sync "LINK"             # a video or a playlist
+uv run m4a-music-sync --choose-folders   # choose both folders again
+```
 
 ## Settings
 
-The first run creates `settings.json` in `~/.config/m4a-music-sync` on Linux and in
+The app keeps `settings.json` in `~/.config/m4a-music-sync` on Linux and in
 `%APPDATA%\m4a-music-sync` on Windows.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `music_folder` | `~/Music` | where the songs are saved on the PC |
+| `music_folder` | `~/Music` | where the songs are saved on the PC, as `Artist/Album/NN - Title.m4a` |
 | `player_folder` | empty | songs folder on the player, for example `E:\Music` |
 | `player_label` | empty | label of the player's drive on Windows, where the letter can change |
-| `playlist` | empty | the playlist that Enter downloads |
+| `playlist` | empty | the saved playlist |
 | `existing_folders` | empty | more folders with songs to skip, with the same `Artist/Album` layout |
 | `skin` | `cyberpunk` | look of the window: `cyberpunk`, `manga`, `game` or `streaming` |
 | `browser` | empty | browser whose YouTube login is used, for example `firefox` |
-
-The first run asks for both folders and stores them. To choose them again:
-
-```
-uv run m4a-music-sync --choose-folders
-```
-
-## Copy to the player
-
-New songs are copied when the player is connected. If it is not connected, they wait for the next
-run. A song already on the player is not copied again, and nothing is deleted from the player.
 
 ## Ideas
 
@@ -66,16 +86,15 @@ run. A song already on the player is not copied again, and nothing is deleted fr
 - Find a better version of a song: first the right version, then an official channel, then the
   bitrate.
 
-## Development
+See [CONTRIBUTING.md](CONTRIBUTING.md) to work on the code.
 
-`window/view_model.py` holds what the window shows and `window/controller.py` runs the work in a
-second thread. A skin only draws the view model. To add one, write a subclass of `Skin` and
-register it in `window/skins/__init__.py`.
+## License and legal
 
-The fonts in `window/fonts` (Fira Sans and JetBrains Mono) have the SIL Open Font License.
+The code has the [MIT license](LICENSE). The fonts in `src/m4a_music_sync/window/fonts` (Fira Sans
+and JetBrains Mono) have the SIL Open Font License.
 
-```
-uv sync
-uv run pre-commit install
-uv run pytest
-```
+Dependencies keep their own licenses. A single executable that contains all of them must follow the
+GPL, because [mutagen](https://github.com/quodlibet/mutagen) comes with yt-dlp.
+
+Download only content that you have the right to download, and follow the terms of YouTube and the
+law of your country. This project has no relation with YouTube, Deezer or innioasis.
