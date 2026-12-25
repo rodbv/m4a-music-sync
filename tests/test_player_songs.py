@@ -7,9 +7,10 @@ import wave
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
+from PySide6.QtMultimedia import QMediaPlayer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
-from window_tools import SONG, fake_download, run, unplug, wait
+from window_tools import NEXT, PLAY, SONG, fake_download, press, run, unplug, wait
 
 from m4a_music_sync.states import SearchIn, SoundState
 from m4a_music_sync.tagging import read_song
@@ -39,6 +40,19 @@ def full(window, tmp_path):
 def settle(window):
     for _ in range(4):
         wait(window)
+
+
+def beep(file, seconds):
+    with wave.open(str(file), "wb") as sound:
+        sound.setparams((1, 2, 8000, 0, "NONE", ""))
+        sound.writeframes(bytes(int(8000 * seconds) * 2))
+
+
+def wait_until(ready):
+    end = time.monotonic() + 5
+    while not ready() and time.monotonic() < end:
+        QApplication.processEvents()
+        time.sleep(0.01)
 
 
 def titles(window):
@@ -100,6 +114,79 @@ def test_button_of_a_song_plays_and_pauses_the_file_of_the_player(full, media):
     assert full.view.label(track) == "pausar"
     QTest.mouseClick(skin.songs, Qt.MouseButton.LeftButton, pos=button)
     assert full.view.sound == SoundState.PAUSED
+
+
+def end_song(window):
+    window.sound.on_status(QMediaPlayer.MediaStatus.EndOfMedia)
+
+
+def test_songs_of_the_filter_play_in_sequence_until_the_last(full, media):
+    full.currentWidget().words.setText("rush")
+    full.sound.play_song(full.view.shown[0])
+    full.currentWidget().words.setText("")
+    end_song(full)
+    assert media.calls[-2:] == ["Rush - Tom Sawyer.m4a", "play"]
+    assert full.view.hero.title == "Tom Sawyer"
+    end_song(full)
+    assert full.view.sound == SoundState.STOPPED
+
+
+def test_sequence_continues_during_a_search(full, media):
+    press(full, *PLAY)
+    full.switch_search(SearchIn.SONGS)
+    end_song(full)
+    full.sound.follow()
+    assert (full.view.sound, full.view.hero.title) == (SoundState.PLAYING, "Bloody Stream")
+
+
+def test_random_order_plays_each_song_once(full, media):
+    full.currentWidget().order.click()
+    assert full.currentWidget().order.text().upper() == "ALEATÓRIO"
+    first = full.view.shown[2]
+    full.sound.play_song(first)
+    heard = [first.title]
+    while full.view.sound == SoundState.PLAYING:
+        end_song(full)
+        heard.append(full.view.hero.title)
+    assert sorted(heard[:5]) == sorted(titles(full))
+
+
+def test_return_to_the_order_of_the_list_continues_after_the_song_at_work(full, media):
+    full.currentWidget().order.click()
+    full.sound.play_song(full.view.shown[3])
+    full.currentWidget().order.click()
+    assert media.calls == ["Rush - Limelight.m4a", "play"]
+    end_song(full)
+    assert full.view.hero.title == "Tom Sawyer"
+
+
+def test_wheel_changes_to_the_next_song_of_the_sequence(full, media):
+    full.sound.play_song(full.view.shown[0])
+    press(full, *NEXT)
+    assert media.calls[-2:] == ["Coda - Bloody Stream.mp3", "play"]
+
+
+def test_a_broken_file_is_skipped_but_not_a_whole_player(full, media):
+    full.sound.play_song(full.view.shown[0])
+    full.sound.on_error()
+    assert full.view.hero.title == "Bloody Stream"
+    full.sound.on_error()
+    full.sound.on_error()
+    assert full.view.sound == SoundState.STOPPED
+    assert full.view.notice == "Não consegui tocar essa música"
+
+
+def test_real_songs_play_one_after_the_other(full, tmp_path):
+    for name in ("A - One.wav", "A - Two.wav"):
+        beep(tmp_path / "player" / name, seconds=0.3)
+    full.controller.list_songs()
+    settle(full)
+    full.currentWidget().words.setText("a one")
+    first = full.view.shown[0]
+    full.currentWidget().words.setText("")
+    full.sound.play_song(first)
+    wait_until(lambda: full.view.sound_track.title == "Two" and full.view.sound_position > 0)
+    assert full.view.sound_track.title == "Two"
 
 
 def test_click_below_the_last_song_does_nothing(full):
@@ -212,16 +299,11 @@ def test_second_click_on_the_tab_keeps_the_open_playlist(full):
 def test_the_file_is_free_as_soon_as_the_sound_stops(full, tmp_path):
     """Windows refuses to rename an open file, and to eject its drive."""
     file = tmp_path / "player" / "Beep - One.wav"
-    with wave.open(str(file), "wb") as sound:
-        sound.setparams((1, 2, 8000, 0, "NONE", ""))
-        sound.writeframes(bytes(8000 * 2 * 20))
+    beep(file, seconds=20)
     full.controller.list_songs()
     settle(full)
     full.sound.play_song(next(song for song in full.view.shown if song.title == "One"))
-    end = time.monotonic() + 5
-    while not full.sound.media.duration() and time.monotonic() < end:
-        QApplication.processEvents()
-        time.sleep(0.01)
+    wait_until(full.sound.media.duration)
     assert full.sound.media.duration() == 20_000
     full.sound.release_player()
     file.rename(file.with_name("free.wav"))

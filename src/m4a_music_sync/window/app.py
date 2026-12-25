@@ -53,6 +53,7 @@ class Window(QStackedWidget):
             skin.select.connect(self.view.select)
             skin.eject.connect(self.eject)
             skin.play_song.connect(self.sound.play_song)
+            skin.change_order.connect(self.change_order)
             skin.choose_skin.connect(self.show_skin_menu)
             skin.open_options.connect(lambda: self.open_options())
         self.use_skin(settings.skin if settings.skin in SKINS else next(iter(SKINS)))
@@ -111,6 +112,13 @@ class Window(QStackedWidget):
             self.search_text = text
         self.currentWidget().scroll.verticalScrollBar().setValue(0)
         field.setFocus()
+
+    def change_order(self):
+        if self.view.shows_player:
+            self.sound.use_next_order()
+        else:
+            self.view.use_next_order()
+        self.currentWidget().refresh()
 
     def eject(self):
         self.sound.release_player()

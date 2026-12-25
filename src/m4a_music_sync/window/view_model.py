@@ -76,6 +76,7 @@ class ViewModel:
         self.free_space = ""
         self.player_songs = None  # Of the connected player, None until the list is ready.
         self.player_filter = ""
+        self.shuffle = False  # The order of the songs that play from the player.
         self.filtered_songs = []  # The songs of the player that have the words of the filter.
         self._player_tracks = {}  # By file, also after the player leaves.
         self.songs_waiting = 0

@@ -152,6 +152,7 @@ class Skin(QWidget):
     open_playlist = Signal(str)
     download = Signal(str)
     play_song = Signal(object)
+    change_order = Signal()
     download_all = Signal()
     switch_search = Signal(str)
     select = Signal(object)
@@ -186,8 +187,8 @@ class Skin(QWidget):
         self.places = {place: self.place_button(place) for place in SEARCHES}
         self.order = QPushButton(self)
         self.order.setObjectName("order")
-        self.order.setToolTip("Muda a ordem dos resultados da busca")
-        self.order.clicked.connect(self.use_next_order)
+        self.order.setToolTip("Muda a ordem das músicas")
+        self.order.clicked.connect(self.change_order)
         self.all = QPushButton(self.case("Baixar todas"), self)
         self.all.setObjectName("all")
         self.all.clicked.connect(self.download_all)
@@ -216,7 +217,7 @@ class Skin(QWidget):
         self.scroll.setObjectName("songs")
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.scroll.setWidget(self.songs)
-        self.followed = None
+        self.followed = self.followed_sound = None
         self.setStyleSheet(
             self.style_sheet()
             + f"""
@@ -259,10 +260,6 @@ class Skin(QWidget):
         if not self.view.searching and self.words.text().strip():
             self.search.emit(self.words.text().strip())
 
-    def use_next_order(self):
-        self.view.use_next_order()
-        self.refresh()
-
     def refresh(self):
         """Show the current state of the view model."""
         self.message.setText(self.view.notice)
@@ -277,8 +274,11 @@ class Skin(QWidget):
         back = "‹ Voltar" if inside else SEARCHES[SearchIn.PLAYLISTS]
         self.places[SearchIn.PLAYLISTS].setText(self.case(back))
         results = self.view.results
-        self.order.setText(self.case(ORDERS[self.view.order]))
-        self.order.setVisible(len(results) > 1 and not on_player)
+        order = ORDERS[self.view.order]
+        if on_player:
+            order = "Aleatório" if self.view.shuffle else "Em ordem"
+        self.order.setText(self.case(order))
+        self.order.setVisible(len(self.view.shown if on_player else results) > 1)
         self.all.setVisible(inside and len(results) > 1)
         self.eject_button.setVisible(self.view.can_eject)
         can_stop = self.view.running and not self.view.ejecting
@@ -295,8 +295,22 @@ class Skin(QWidget):
             if current in self.view.shown and not results:
                 area = self.songs.area(self.view.shown.index(current)).center()
                 self.scroll.ensureVisible(int(area.x()), int(area.y()), 0, 120)
+        self.follow_sound()
         self.update()
         self.songs.update()
+
+    def follow_sound(self):
+        """Move the list to the next song, unless the user looks at another part of the list."""
+        last, playing = self.followed_sound, self.view.sound_track
+        if playing is last:
+            return
+        self.followed_sound = playing
+        rows = {id(track): n for n, track in enumerate(self.view.shown)}
+        if id(last) in rows and id(playing) in rows:
+            visible = self.songs.visibleRegion().boundingRect()
+            if visible.intersects(self.songs.area(rows[id(last)]).toRect()):
+                middle = self.songs.area(rows[id(playing)]).center().toPoint()
+                self.scroll.ensureVisible(middle.x(), middle.y(), 0, 60)
 
     def control_at(self, point):
         if not self.player_place:
