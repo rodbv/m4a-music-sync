@@ -113,11 +113,12 @@ class Session:
 
     def edit_song(self, player, path, song):
         """Correct a song of the player, and the same file on the PC."""
-        edit_song(player, path, song, self.song_backups)
+        backups = self.song_backups, self.playlist_backups
+        edit_song(player, path, song, *backups)
         if (self.settings.music_path / path).is_file():
             # The player has the correct song already, so a problem on the PC is no failure.
             with suppress(OSError, SongExists, subprocess.SubprocessError):
-                edit_song(self.settings.music_path, path, song, self.song_backups)
+                edit_song(self.settings.music_path, path, song, *backups)
 
     def delete_song(self, player, path):
         """The song leaves the player. Its file in the music folder of the PC stays."""

@@ -501,6 +501,7 @@ def test_corrected_song_moves_on_the_player_on_the_pc_and_in_the_playlists(full,
         assert (cover[:2], duration) == (b"\xff\xd8", 2)
         assert not (tmp_path / place / "Beyonce").exists()
     assert (tmp_path / "song-backups" / wrong.path).read_bytes() == old
+    assert b"Sory" in (tmp_path / "playlist-backups" / "Treino.m3u").read_bytes()
     assert (full.view.selected.title, full.view.notice) == ("Sorry", "Música corrigida")
     assert full.view.playlists == {"Treino": [song_id(FIXED.path)]}
     assert "EXTINF:-1,Sorry" in (tmp_path / "player" / "Treino.m3u").read_text("utf-8")

@@ -28,9 +28,15 @@ def files(folder):
 
 def test_change_of_capital_letters_never_loses_the_song(folder, tmp_path):
     """On Windows and on the player, both names are the same file."""
-    edit_song(folder, OLD, Song("Beyonce", "SORY", "L"), tmp_path / "backups")
+    edit_song(folder, OLD, Song("Beyonce", "SORY", "L"), tmp_path / "backups", tmp_path / "lists")
     assert files(folder) == ["Beyonce/L/Beyonce - SORY.m4a"]
-    edit_song(folder, files(folder)[0], Song("BEYONCE", "Sory", "l"), tmp_path / "backups")
+    edit_song(
+        folder,
+        files(folder)[0],
+        Song("BEYONCE", "Sory", "l"),
+        tmp_path / "backups",
+        tmp_path / "lists",
+    )
     (left,) = files(folder)
     assert left.casefold() == OLD.casefold()
     assert (folder / left).read_text() == "audio"
@@ -39,7 +45,9 @@ def test_change_of_capital_letters_never_loses_the_song(folder, tmp_path):
 def test_other_songs_of_the_album_stay(folder, tmp_path):
     other = folder / "Beyonce/L/Beyonce - Halo.m4a"
     other.write_text("halo")
-    edit_song(folder, OLD, Song("Beyoncé", "Sorry", "Lemonade"), tmp_path / "backups")
+    edit_song(
+        folder, OLD, Song("Beyoncé", "Sorry", "Lemonade"), tmp_path / "backups", tmp_path / "lists"
+    )
     assert sorted(files(folder)) == [
         "Beyonce/L/Beyonce - Halo.m4a",
         "Beyoncé/Lemonade/Beyoncé - Sorry.m4a",
@@ -52,5 +60,11 @@ def test_full_player_keeps_the_song(folder, tmp_path, monkeypatch):
 
     monkeypatch.setattr("os.fsync", full)
     with pytest.raises(OSError, match="No space"):
-        edit_song(folder, OLD, Song("Beyoncé", "Sorry", "Lemonade"), tmp_path / "backups")
+        edit_song(
+            folder,
+            OLD,
+            Song("Beyoncé", "Sorry", "Lemonade"),
+            tmp_path / "backups",
+            tmp_path / "lists",
+        )
     assert files(folder) == [OLD]

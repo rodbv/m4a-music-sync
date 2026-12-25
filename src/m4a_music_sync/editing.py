@@ -15,11 +15,12 @@ class SongExists(Exception):
     """Another song already has the new names."""
 
 
-def edit_song(folder, path, song, backups):
+def edit_song(folder, path, song, backups, playlist_backups):
     """Write the names of `song`, and its cover if it has an address. Return the new path.
 
     The player shows the names of the files too, so the file moves, also in the playlists.
-    `backups` is a folder on the PC. It receives the song as it was before its first change.
+    Both backups are folders on the PC. They receive the song and the playlists as they were before
+    their first change.
     """
     folder, backup = Path(folder), Path(backups) / path
     old, new = folder / path, folder / song.path
@@ -37,7 +38,7 @@ def edit_song(folder, path, song, backups):
             old.rename(new)  # FAT keeps the old capital letters without this.
         _copy(tagged, new)
     if not same_file:
-        rename_in_playlists(folder, path, song.path, song.title, Path(backups))
+        rename_in_playlists(folder, path, song.path, song.title, Path(playlist_backups))
         _remove(folder, path)
     return song.path
 
