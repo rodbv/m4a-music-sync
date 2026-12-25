@@ -54,7 +54,7 @@ class Game(Skin):
         states = [track.state for track in self.view.tracks]
         repeated, failed = states.count("repeated"), states.count("failed")
         new = len(states) - repeated - failed - states.count("found")
-        title = f"LOOT  novas {new} · repetidas {repeated} · falhas {failed}"
+        title = f"MÚSICAS  novas {new} · repetidas {repeated} · falhas {failed}"
         self.box(p, QRectF(330, 88, w - 354, bottom - 104), title)
         self.paint_mission(p, QRectF(24, bottom, w - 48, 108))
 
@@ -80,7 +80,7 @@ class Game(Skin):
         p.drawText(details, int(wrap), info)
 
     def paint_mission(self, p, area):
-        self.box(p, area, "MISSÃO")
+        self.box(p, area, "PROGRESSO")
         width = (area.width() - 28 - 36) / 4
         for i, (stage, name) in enumerate(STAGES.items()):
             done, x = self.view.stages[stage], area.x() + 14 + i * (width + 12)

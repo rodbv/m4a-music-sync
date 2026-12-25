@@ -88,8 +88,7 @@ class Cyberpunk(Skin):
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(YELLOW))
         p.drawPolygon(polygon((0, 0), (w, 0), (w, 80), (420, 80), (396, 104), (0, 104)))
-        text(p, 22, 62, "SOM//DECK", font(48, Black, True), BLACK, w - 690)
-        text(p, 25, 90, "NEURAL AUDIO LINK", mono(12), BLACK)
+        text(p, 22, 62, "M4A//SYNC", font(48, Black, True), BLACK, w - 690)
         for n in range(26):
             p.fillRect(QRectF(262 + n * 5, 78, 1 + n * 7 % 4, 16), QColor(BLACK))
         self.paint_stages(p, w)

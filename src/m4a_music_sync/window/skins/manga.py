@@ -68,7 +68,7 @@ class Manga(Skin):
                     p.drawEllipse(QPointF(x, y), radius, radius)
         p.setBrush(QColor(PINK))
         p.drawPolygon(polygon((0, 0), (w, 0), (w, 84), (0, 116)))
-        text(p, 24, 74, "SOM NA CAIXA", font(42, Black, True), "white", w - 680)
+        text(p, 24, 74, "M4A SYNC", font(42, Black, True), "white", w - 680)
         self.paint_stages(p, w)
         self.paint_m2(p, h)
         self.paint_player(p, w, h)
@@ -90,7 +90,7 @@ class Manga(Skin):
                 p.restore()
                 p.setBrush(Qt.BrushStyle.NoBrush)
                 p.drawPolygon(shape)
-            label = name.upper() + ("!" if done >= 1 else "")
+            label = name.upper()
             color = "black" if done > 0.55 else "white"
             text(p, x + 26, 168, label, font(22, Black, True), color)
 
@@ -127,7 +127,7 @@ class Manga(Skin):
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(back))
         p.drawPolygon(polygon((0, h - 58), (w, h - 84), (w, h), (0, h)))
-        text(p, 28, h - 18, title + "!", font(34, Black, True), front)
+        text(p, 28, h - 18, title, font(34, Black, True), front)
         area = QRectF(w * 0.4, h - 58, w * 0.6 - 28, 50)
         text_in(p, area, RIGHT, info, font(17, Bold), front)
 
