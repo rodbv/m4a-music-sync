@@ -66,6 +66,12 @@ class SongList(QWidget):
         height = self.skin.song_height
         return QRectF(column * width, row * height, width, height)
 
+    def mousePressEvent(self, event):
+        for index, track in enumerate(self.skin.view.tracks):
+            if self.area(index).contains(event.position()):
+                self.skin.view.select(track)
+                self.skin.refresh()
+
     def paintEvent(self, event):
         p = QPainter(self)
         smooth(p)

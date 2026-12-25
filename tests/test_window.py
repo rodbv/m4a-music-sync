@@ -4,7 +4,8 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QEventLoop, QTimer
+from PySide6.QtCore import QEventLoop, Qt, QTimer
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from m4a_music_sync.settings import Settings
@@ -132,6 +133,21 @@ def test_every_skin_draws_every_song_state(window, skin):
         for y in range(0, picture.height(), 9)
     }
     assert len(colors) > 20
+
+
+def test_click_shows_the_song_on_the_player_and_second_click_returns(window):
+    for number in range(4):
+        window.view.update_song(str(number), SONG, "waiting")
+    window.use_skin("game")
+    window.show()
+    skin = window.currentWidget()
+    skin.refresh()
+    first, last = window.view.tracks[0], window.view.tracks[3]
+    place = skin.songs.area(3).center().toPoint()
+    QTest.mouseClick(skin.songs, Qt.MouseButton.LeftButton, pos=place)
+    assert window.view.hero is last
+    QTest.mouseClick(skin.songs, Qt.MouseButton.LeftButton, pos=place)
+    assert window.view.hero is first
 
 
 def test_skin_change_keeps_the_text_of_the_link(window):

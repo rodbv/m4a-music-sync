@@ -1,11 +1,10 @@
 """Game inventory: songs are loot and the run is a mission."""
 
-import math
-
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QPen
 
 from m4a_music_sync.window.skins.base import CENTER, Black, Normal, Skin, font, text, text_in
+from m4a_music_sync.window.skins.m2 import WIDTH_TO_HEIGHT, paint_m2
 from m4a_music_sync.window.view_model import STAGES
 
 CYAN, ORANGE, GREEN, RED, LINE = "#3df2ff", "#ffa630", "#6dff7a", "#ff4d5e", "#1d4454"
@@ -34,11 +33,11 @@ class Game(Skin):
         """
 
     def place(self, w, h):
-        self.put(self.link, 24, 22, w - 24 - 396, 46)
-        self.put(self.go, w - 362, 22, 100, 46)
-        self.put(self.playlist, w - 250, 22, 226, 46)
-        self.put(self.skins, 38, h - 188, 125, 34)
-        self.put(self.options, 175, h - 188, 125, 34)
+        self.put(self.link, 24, 22, w - 24 - 556, 46)
+        self.put(self.go, w - 520, 22, 90, 46)
+        self.put(self.playlist, w - 420, 22, 214, 46)
+        self.put(self.skins, w - 196, 22, 80, 46)
+        self.put(self.options, w - 106, 22, 82, 46)
         self.put(self.scroll, 342, 124, w - 342 - 28, h - 124 - 148)
 
     def paint(self, p, w, h):
@@ -67,30 +66,26 @@ class Game(Skin):
         title, info, mood = self.view.player
         color = {"idle": CYAN, "busy": RED, "ok": GREEN}[mood]
         blink = mood == "busy" and int(self.view.clock * 3) % 2
-        self.box(p, area, "PLAYER", "#5a1a22" if blink else color)
-        body = QRectF(area.center().x() - 72, area.y() + 40, 144, min(250, area.height() - 190))
-        p.setPen(QPen(QColor(color), 3))
-        p.setBrush(QColor("#0b1a24"))
-        p.drawRoundedRect(body, 18, 18)
-        screen = body.adjusted(14, 14, -14, -body.height() * 0.42)
-        p.setBrush(QColor("#02060a"))
-        p.drawRect(screen)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(color))
-        for n in range(9):
-            wave = abs(math.sin(self.view.clock * (2 + n % 4) + n))
-            level = 0.2 + 0.7 * wave if self.view.running else 0.12
-            height = (screen.height() - 12) * level
-            p.drawRect(QRectF(screen.x() + 8 + n * 11.4, screen.bottom() - 6 - height, 8, height))
-        p.setPen(QPen(QColor(color), 3))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        wheel = body.height() * 0.14
-        p.drawEllipse(QPointF(body.center().x(), body.bottom() - wheel * 1.4), wheel, wheel)
-        label = QRectF(area.x() + 8, body.bottom() + 8, area.width() - 16, 30)
-        text_in(p, label, CENTER, title, mono(20), color)
+        self.box(p, area, "", "#5a1a22" if blink else color)
+        height = min(area.height() - 90, (area.width() - 40) / WIDTH_TO_HEIGHT)
+        width = height * WIDTH_TO_HEIGHT
+        body = QRectF(area.center().x() - width / 2, area.y() + 14, width, height)
+        track, tracks = self.view.hero, self.view.tracks
+        paint_m2(
+            p,
+            body,
+            color,
+            track,
+            cover=lambda size: self.covers.get(track, size),
+            position=tracks.index(track) + 1 if track else 0,
+            count=len(tracks),
+            seconds=self.view.clock,
+        )
+        label = QRectF(area.x() + 8, body.bottom() + 6, area.width() - 16, 28)
+        text_in(p, label, CENTER, title, mono(19), color)
         p.setFont(mono(12, Normal))
         p.setPen(QColor("#8fb7c4"))
-        details = QRectF(area.x() + 12, label.bottom() + 2, area.width() - 24, 50)
+        details = QRectF(area.x() + 12, label.bottom(), area.width() - 24, 36)
         wrap = Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignHCenter
         p.drawText(details, int(wrap), info)
 
@@ -115,7 +110,7 @@ class Game(Skin):
             "on_player": GREEN,
         }.get(track.state, CYAN if track.at_work else LINE)
         p.setPen(QPen(QColor(color), 3 if track.at_work else 2))
-        p.setBrush(QColor("#0a1822"))
+        p.setBrush(QColor("#143445" if track is self.view.selected else "#0a1822"))
         p.drawRect(box)
         size = int(min(box.height() - 20, box.width() * 0.38))
         p.drawPixmap(

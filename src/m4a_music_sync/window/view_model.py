@@ -23,6 +23,7 @@ class Track:
     artist: str = ""
     cover_url: str = ""
     path: str = ""
+    duration: int = 0
     state: str = "waiting"
     fraction: float = 0
 
@@ -52,6 +53,7 @@ class ViewModel:
     def start_run(self):
         self.tracks = []
         self.current = None
+        self.selected = None
         self.stages = dict.fromkeys(STAGES, 0.0)
         self.notice = ""
         self.copied = False
@@ -65,6 +67,7 @@ class ViewModel:
             self.tracks.append(track)
         if song:
             track.title, track.artist, track.path = song.title, song.artist, song.path
+            track.duration = song.duration
             # Only Deezer has square covers. YouTube always has this small JPEG.
             deezer = "dzcdn.net" in song.cover_url
             track.cover_url = (
@@ -104,10 +107,14 @@ class ViewModel:
                 track.state = "ready"
         self.copying, self.current = False, None
 
+    def select(self, track):
+        """Show this song large. The second click returns to the song at work."""
+        self.selected = None if track is self.selected else track
+
     @property
     def hero(self):
-        """The song to show large."""
-        return self.current or (self.tracks[0] if self.tracks else None)
+        """The song to show large: the one the user clicked, else the one at work."""
+        return self.selected or self.current or (self.tracks[0] if self.tracks else None)
 
     @property
     def player(self):
