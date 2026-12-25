@@ -8,6 +8,8 @@ from m4a_music_sync.song import Song
 from m4a_music_sync.states import State
 from m4a_music_sync.updates import current_version
 from m4a_music_sync.window.skins import SKINS, m2
+from m4a_music_sync.window.skins.night import hour_of
+from m4a_music_sync.window.view_model import ViewModel
 
 
 @pytest.mark.parametrize("skin", SKINS)
@@ -183,3 +185,27 @@ def test_every_skin_shows_the_version(window, skin):
     label = window.currentWidget().version
     assert label.isVisible()
     assert label.text() == f"v{current_version()}"
+
+
+def test_night_shift_ends_when_the_queue_ends():
+    view = ViewModel()
+    assert hour_of(view) == "12 AM"
+    view.running = True
+    for number, state in enumerate(("ready", "downloading", "waiting")):
+        view.update_song(str(number), SONG, state)
+    assert hour_of(view) == "2 AM"
+    view.running, view.copied = False, True
+    assert hour_of(view) == "6 AM"
+
+
+def test_background_is_drawn_again_only_for_another_size_or_scale(window, monkeypatch):
+    skin = window.currentWidget()
+    skin.resize(1000, 720)
+    first = skin.background_picture()
+    assert skin.background_picture() is first
+    monkeypatch.setattr(skin, "devicePixelRatioF", lambda: 1.5)
+    larger = skin.background_picture()
+    assert (larger.width(), larger.devicePixelRatio()) == (1500, 1.5)
+    monkeypatch.setattr(skin, "devicePixelRatioF", lambda: 1.0)
+    skin.resize(1500, 1080)
+    assert skin.background_picture().devicePixelRatio() == 1.0

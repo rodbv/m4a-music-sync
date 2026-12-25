@@ -4,7 +4,7 @@ A skin chooses colors, fonts and shapes. The positions are the same in all of th
 """
 
 from PySide6.QtCore import QPointF, QRect, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPolygonF
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPixmap, QPolygonF
 from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QScrollArea, QWidget
 
 from m4a_music_sync.states import STAGES, SearchIn, State
@@ -139,7 +139,8 @@ class Skin(QWidget):
     status_font = font(32, Black, True)
     scroll_color = "#555566"
     message_color = "white"
-    detail_color = "#a9a9bd"
+    title_color, faded_color, detail_color = "white", "#8a8a9c", "#a9a9bd"
+    version_color = "rgba(255, 255, 255, 100)"
     capitals = False  # Of the text on the buttons.
 
     search = Signal(str)
@@ -157,6 +158,8 @@ class Skin(QWidget):
     def __init__(self, view, covers):
         super().__init__()
         self.view, self.covers = view, covers
+        self.background = None  # Picture of what does not move.
+        self.background_place = None  # Size of the window and scale of the screen for it.
         self.player_place = None  # Transform and body of the last drawing of the player.
         self.setMouseTracking(True)
         self.words = QLineEdit(self)
@@ -212,7 +215,7 @@ class Skin(QWidget):
             self.style_sheet()
             + f"""
             QLabel {{ color: {self.message_color}; font: 700 15px "Fira Sans" }}
-            #version {{ color: rgba(255, 255, 255, 100); font: 500 11px "Fira Sans" }}
+            #version {{ color: {self.version_color}; font: 500 11px "Fira Sans" }}
             #songs, #songs > QWidget, #songs > QWidget > QWidget {{
                 background: transparent; border: none }}
             QScrollBar:vertical {{ background: transparent; width: 10px }}
@@ -319,7 +322,8 @@ class Skin(QWidget):
         p = QPainter(self)
         smooth(p)
         w, h = self.width(), self.height()
-        self.paint_background(p, w, h)
+        p.drawPixmap(0, 0, self.background_picture())
+        self.paint_moving(p, w, h)
         width = (w - EDGE - LIST_LEFT - 3 * 8) / len(STAGES)
         for number, (stage, name) in enumerate(STAGES.items()):
             area = QRectF(LIST_LEFT + number * (width + 8), STAGES_TOP, width, STAGES_HEIGHT)
@@ -332,6 +336,18 @@ class Skin(QWidget):
         text_in(p, status.adjusted(48, 0, -w * 0.4, 0), LEFT, title, self.status_font, color)
         left = 440 if self.eject_button.isHidden() else 580
         text_in(p, status.adjusted(left, 0, -EDGE, 0), RIGHT, detail, self.title_font, color)
+
+    def background_picture(self):
+        size, scale = self.size(), self.devicePixelRatioF()
+        if self.background is None or self.background_place != (size, scale):
+            self.background_place = size, scale
+            self.background = QPixmap(size * scale)
+            self.background.setDevicePixelRatio(scale)
+            p = QPainter(self.background)
+            smooth(p)
+            self.paint_background(p, self.width(), self.height())
+            p.end()
+        return self.background
 
     @staticmethod
     def download_button(area):
@@ -348,7 +364,7 @@ class Skin(QWidget):
             int(box.x() + 50), int(middle - 21), self.covers.get(track, 42, 0, track.faded)
         )
         left, right = box.x() + 104, tag.x() - 62
-        color = "#8a8a9c" if track.faded else "white"
+        color = self.faded_color if track.faded else self.title_color
         title = QRectF(left, box.y() + 4, right - left, 24)
         text_in(p, title, LEFT, self.case(track.title), self.title_font, color)
         detail = QRectF(left, box.y() + 27, right - left, 20)
@@ -368,7 +384,11 @@ class Skin(QWidget):
         raise NotImplementedError
 
     def paint_background(self, p, w, h):
+        """Draw what does not move. The result is kept until the size of the window changes."""
         raise NotImplementedError
+
+    def paint_moving(self, p, w, h):
+        """Draw what moves behind the player and the list. Not every skin needs it."""
 
     def paint_stage(self, p, area, number, name, done):
         """`done` goes from 0 to 1."""
