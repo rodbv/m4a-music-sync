@@ -117,6 +117,8 @@ class Armor(Skin):
         p.drawLine(QPointF(edge - 18, 0), QPointF(edge - 18, 66))
         p.drawLine(QPointF(0, 78), QPointF(edge - 14, 78))
         text(p, 22, 60, "M4A SYNC", font(46, Black), "#ffe29a", 232)
+
+    def paint_moving(self, p, w, h):
         paint_reactor(p, QPointF(290, 40), 21, 0.7 + math.sin(self.view.clock * 2) * 0.3)
 
     def paint_stage(self, p, area, number, name, done):

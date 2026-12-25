@@ -87,6 +87,8 @@ class Garden(Skin):
         p.fillRect(QRectF(LIST_LEFT - 12, 66, 4, 36), QColor("white"))
         text(p, 22, 60, "M4A SYNC", font(47, Black), "white", 236)
         text(p, 24, 86, "EST. 2026", font(15, Black), GOLD)
+
+    def paint_moving(self, p, w, h):
         bounce = abs(math.sin(self.view.clock * 5)) * 14 if self.view.running else 0
         paint_ball(p, QPointF(290, 52 - bounce), 27, self.view.clock * 90 if bounce else 15)
 

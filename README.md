@@ -6,8 +6,9 @@ portable player. Songs that you already have are skipped.
 | | |
 |---|---|
 | ![Cyberpunk skin](docs/images/cyberpunk.png) | ![Mangá skin](docs/images/manga.png) |
-| ![Game skin](docs/images/game.png) | ![Mundo Pixel skin](docs/images/world.png) |
-| ![Garden skin](docs/images/garden.png) | ![Armadura skin](docs/images/armor.png) |
+| ![Game skin](docs/images/game.png) | ![Turno da Noite skin](docs/images/night.png) |
+| ![Metal skin](docs/images/metal.png) | ![Garden skin](docs/images/garden.png) |
+| ![Armadura skin](docs/images/armor.png) | |
 
 The texts of the app are in Brazilian Portuguese.
 
@@ -80,7 +81,7 @@ The app keeps `settings.json` in `~/.config/m4a-music-sync` on Linux and in
 | `player_folder` | empty | songs folder on the player, for example `E:/Music` |
 | `player_label` | `null` | label of the player's drive on Windows, where the letter can change. The app fills it when you choose the folder |
 | `existing_folders` | empty | more folders with songs to skip, with the same `Artist/Album` layout. When you change `music_folder`, the app adds the old one here |
-| `skin` | `cyberpunk` | look of the window: `cyberpunk`, `manga`, `game`, `world`, `garden` or `armor` |
+| `skin` | `cyberpunk` | look of the window: `cyberpunk`, `manga`, `game`, `night`, `metal`, `garden` or `armor` |
 | `browser` | empty | browser whose YouTube login is used, for example `firefox` |
 
 ## Ideas
