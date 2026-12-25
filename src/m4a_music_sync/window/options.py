@@ -41,6 +41,7 @@ class Options(QDialog):
         self.music = self.add_folder("Pasta das músicas no PC", str(settings.music_path))
         self.player = self.add_folder("Pasta das músicas no player", settings.player_folder)
         self.drives, self.first_run = None, folders_only
+        self.player_chosen = False  # Now, in this dialog.
         self.drive_buttons = QVBoxLayout()
         self.layout_.addLayout(self.drive_buttons)
         self.look_for_drives()
@@ -81,17 +82,21 @@ class Options(QDialog):
         for drive in drives:
             button = QPushButton(drive.label)
             button.setAutoDefault(False)
-            button.clicked.connect(lambda _, songs=drive.songs: self.player.setText(str(songs)))
+            button.clicked.connect(lambda _, songs=drive.songs: self.set_folder(self.player, songs))
             self.drive_buttons.addWidget(button)
         if not drives:
             self.drive_buttons.addWidget(QLabel(NO_DRIVE))
         elif self.first_run and len(drives) == 1 and not self.player.text():
-            self.player.setText(str(drives[0].songs))
+            self.set_folder(self.player, drives[0].songs)
 
     def choose(self, title, field):
         start = field.text() or str(Path.home())
         if folder := QFileDialog.getExistingDirectory(self, title, start):
-            field.setText(str(Path(folder)))
+            self.set_folder(field, Path(folder))
+
+    def set_folder(self, field, folder):
+        field.setText(str(folder))
+        self.player_chosen |= field is self.player
 
     def accept(self):
         """Store the options, or say what is wrong and stay open."""
@@ -104,7 +109,8 @@ class Options(QDialog):
         elif player and player != self.settings.player_folder and not Path(player).is_dir():
             self.problem.setText("A pasta do player não existe. O player está conectado?")
         else:
-            if player != self.settings.player_folder:
+            # On Windows, another player can have the same letter, and so the same folder.
+            if player != self.settings.player_folder or self.player_chosen:
                 self.settings.player_label = drive_label(player) if player else ""
             self.settings.use_music_folder(music)
             self.settings.player_folder = player
