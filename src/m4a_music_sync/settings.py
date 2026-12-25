@@ -45,9 +45,9 @@ class Settings:
 
     def use_music_folder(self, folder):
         """The songs of the old folder are still owned, and some can be waiting for the player."""
-        old = self.music_path
+        old = self.music_path if self.music_folder else None
         self.music_folder = str(folder)
-        if old != self.music_path and old.is_dir() and old not in self.owned_paths:
+        if old and old not in self.owned_paths:
             self.existing_folders.append(str(old))
 
     @classmethod
@@ -56,9 +56,16 @@ class Settings:
             return cls()
         try:
             data = json.loads(path.read_text("utf-8"))
-            return cls(**{f.name: data[f.name] for f in fields(cls) if f.name in data})
-        except (ValueError, TypeError) as error:
+        except ValueError as error:
             raise BrokenSettings(f"O arquivo {path} tem um erro: {error}") from error
+        if not isinstance(data, dict):
+            raise BrokenSettings(f"O arquivo {path} tem um erro: falta {{ }}")
+        known = {f.name: data[f.name] for f in fields(cls) if f.name in data}
+        for name, value in known.items():
+            texts = value if name == "existing_folders" else [value]
+            if not isinstance(texts, list) or not all(isinstance(text, str) for text in texts):
+                raise BrokenSettings(f"O arquivo {path} tem um erro em {name}")
+        return cls(**known)
 
     def save(self, path):
         path.parent.mkdir(parents=True, exist_ok=True)

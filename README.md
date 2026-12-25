@@ -58,6 +58,8 @@ uv run m4a-music-sync --choose-folders   # choose both folders again
 
 ## Settings
 
+Only one of the two, the window or the terminal, can be open at a time.
+
 The app keeps `settings.json` in `~/.config/m4a-music-sync` on Linux and in
 `%APPDATA%\m4a-music-sync` on Windows.
 
@@ -67,7 +69,7 @@ The app keeps `settings.json` in `~/.config/m4a-music-sync` on Linux and in
 | `player_folder` | empty | songs folder on the player, for example `E:/Music` |
 | `player_label` | empty | label of the player's drive on Windows, where the letter can change |
 | `playlist` | empty | the saved playlist |
-| `existing_folders` | empty | more folders with songs to skip, with the same `Artist/Album` layout |
+| `existing_folders` | empty | more folders with songs to skip, with the same `Artist/Album` layout. When you change `music_folder`, the app adds the old one here |
 | `skin` | `cyberpunk` | look of the window: `cyberpunk`, `manga`, `game` or `streaming` |
 | `browser` | empty | browser whose YouTube login is used, for example `firefox` |
 

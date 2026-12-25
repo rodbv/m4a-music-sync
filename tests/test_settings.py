@@ -1,10 +1,10 @@
 import pytest
 
 from m4a_music_sync.settings import BrokenSettings, Settings
+from m4a_music_sync.single import lock
 
 
 def test_old_music_folder_is_still_owned_after_a_change(tmp_path):
-    (tmp_path / "old").mkdir()
     settings = Settings(str(tmp_path / "old"))
     settings.use_music_folder(tmp_path / "new")
     assert settings.owned_paths == [tmp_path / "new", tmp_path / "old"]
@@ -21,6 +21,29 @@ def test_windows_path_with_one_backslash_raises_broken_settings(tmp_path):
     path.write_text(r'{"player_folder": "E:\Music"}')
     with pytest.raises(BrokenSettings, match="settings.json"):
         Settings.load(path)
+
+
+@pytest.mark.parametrize(
+    "content", ["[]", '{"player_folder": 5}', '{"existing_folders": "/home/x"}']
+)
+def test_setting_with_the_wrong_type_raises_broken_settings(tmp_path, content):
+    path = tmp_path / "settings.json"
+    path.write_text(content)
+    with pytest.raises(BrokenSettings, match="tem um erro"):
+        Settings.load(path)
+
+
+def test_first_choice_of_a_folder_does_not_add_the_default_one(tmp_path):
+    settings = Settings()
+    settings.use_music_folder(tmp_path)
+    assert settings.existing_folders == []
+
+
+def test_second_program_with_the_same_settings_gets_no_lock(tmp_path):
+    first = lock(tmp_path)
+    assert lock(tmp_path) is None
+    first.unlock()
+    assert lock(tmp_path)
 
 
 def test_unknown_setting_is_ignored(tmp_path):

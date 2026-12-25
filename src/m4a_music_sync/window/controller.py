@@ -76,6 +76,7 @@ class Controller(QObject):
         super().__init__(parent)
         self.session, self.view = session, view
         self.worker = None
+        self.closed = False
         self.served_player = None  # The connected player that already had its copy.
         self.queue = []  # Ids of the results that the user clicked.
         self.watch = QTimer(self, interval=2000, timeout=self.look_for_player)
@@ -84,7 +85,7 @@ class Controller(QObject):
 
     def look_for_player(self):
         """Copy the waiting songs as soon as the user connects the player."""
-        if self.view.copying:
+        if self.view.copying or self.closed:
             return
         was_connected = self.view.player_connected
         player = self.session.player()
@@ -113,6 +114,7 @@ class Controller(QObject):
             return
         if link:
             self.view.start_run(keep_songs)
+            self.served_player = None
         self.run(Worker(self.session, link), PREPARING if link else "")
 
     def add(self, video_id):
@@ -152,14 +154,20 @@ class Controller(QObject):
         """Stop the work. Return False during a copy, which must not stop in the middle."""
         worker = self.worker
         if not worker or not worker.isRunning():
+            self.stop_for_good()
             return True
         worker.keep_for_later.set()
         if worker.copying:
             worker.keep_for_later.clear()
             return False
-        self.queue.clear()
         worker.cancel.set()
+        self.stop_for_good()
         return True
+
+    def stop_for_good(self):
+        self.closed = True
+        self.watch.stop()
+        self.queue.clear()
 
     def on_song(self, video_id, song, state, fraction):
         self.view.update_song(video_id, song, state, fraction)

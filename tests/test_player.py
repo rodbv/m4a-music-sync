@@ -83,3 +83,16 @@ def test_song_added_by_another_window_stays_in_the_list(to_copy):
     other.add("second")
     to_copy.add("third")
     assert JsonList(to_copy.path).items == [SONG, "second", "third"]
+
+
+def test_song_waits_while_its_music_folder_is_not_available(to_copy, tmp_path):
+    (tmp_path / "new").mkdir()
+    folders = [tmp_path / "new", tmp_path / "unplugged"]
+    assert copy_songs(to_copy, folders, tmp_path / "player") == 0
+    assert to_copy.items == [SONG]
+
+
+def test_deleted_song_leaves_the_list(to_copy, tmp_path):
+    (tmp_path / "new").mkdir()
+    assert copy_songs(to_copy, [tmp_path / "new"], tmp_path / "player") == 0
+    assert to_copy.items == []

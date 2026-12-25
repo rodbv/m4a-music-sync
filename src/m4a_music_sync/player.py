@@ -65,7 +65,7 @@ class JsonList:
 
 def copy_songs(to_copy, music_folders, player_folder, report=lambda name, done, total: None):
     """Copy the waiting songs. A song leaves the list when it is on the player, or when its file
-    is in none of the music folders.
+    is in none of the music folders. It stays while one of those folders is not available.
 
     `report` receives the file name, the bytes already copied and the total bytes.
     """
@@ -84,13 +84,14 @@ def copy_songs(to_copy, music_folders, player_folder, report=lambda name, done, 
 
 def _missing_songs(to_copy, music_folders, on_player):
     sources = {}
+    all_available = all(Path(folder).is_dir() for folder in music_folders)
     for name in list(to_copy.items):
         places = [Path(folder) / name for folder in music_folders]
         source = next((place for place in places if place.is_file()), None)
         if source and not keys_of(source) & on_player:
             sources[name] = source
             on_player |= keys_of(source)
-        else:
+        elif source or all_available:
             to_copy.remove(name)
     return sources
 

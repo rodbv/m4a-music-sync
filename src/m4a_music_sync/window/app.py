@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QStackedWidget
 from m4a_music_sync.links import clean_link, words_to_search
 from m4a_music_sync.session import Session
 from m4a_music_sync.settings import BrokenSettings, Settings, settings_folder
+from m4a_music_sync.single import ALREADY_OPEN, lock
 from m4a_music_sync.window.controller import Controller
 from m4a_music_sync.window.covers import Covers
 from m4a_music_sync.window.options import Options
@@ -135,6 +136,9 @@ def main():
     if not shutil.which("ffmpeg"):
         QMessageBox.critical(None, "m4a-music-sync", "Falta instalar o FFmpeg.")
         sys.exit(1)
+    if not (this_program := lock(args.settings_folder)):
+        QMessageBox.critical(None, "m4a-music-sync", ALREADY_OPEN)
+        sys.exit(1)
     try:
         settings = Settings.load(args.settings_folder / "settings.json")
     except BrokenSettings as error:
@@ -145,4 +149,6 @@ def main():
     window.show()
     if not settings.music_folder:
         QTimer.singleShot(0, window.open_options)
-    sys.exit(app.exec())
+    code = app.exec()
+    this_program.unlock()
+    sys.exit(code)

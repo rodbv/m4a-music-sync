@@ -11,6 +11,7 @@ from m4a_music_sync.player import drive_label
 from m4a_music_sync.screen import Timeline
 from m4a_music_sync.session import Session
 from m4a_music_sync.settings import BrokenSettings, Settings, settings_folder
+from m4a_music_sync.single import ALREADY_OPEN, lock
 from m4a_music_sync.youtube import DownloadFailed
 
 QUESTION = """
@@ -113,6 +114,8 @@ def main():
     given_link = clean_link(args.link or "")
     if args.link and not given_link:
         sys.exit(NOT_A_LINK)
+    if not (this_program := lock(args.settings_folder)):
+        sys.exit(ALREADY_OPEN)
     settings_path = args.settings_folder / "settings.json"
     try:
         settings = Settings.load(settings_path)
@@ -138,3 +141,4 @@ def main():
         print(f"A cópia para o player parou: {copy_error}")
     if player:
         timeline.show_ok_to_eject()
+    this_program.unlock()

@@ -486,6 +486,10 @@ def test_close_during_a_download_leaves_the_copy_for_later(window, tmp_path):
     window.start(LINK)
     threading.Timer(0.2, release.set).start()
     assert window.close()
+    for _ in range(3):
+        QApplication.processEvents()
+    window.controller.look_for_player()
+    assert not window.view.running
     assert not (tmp_path / "player" / SONG.path).exists()
     assert window.controller.session.to_copy.items == [SONG.path]
 
@@ -507,3 +511,34 @@ def test_close_during_a_copy_is_refused(window, monkeypatch):
     release.set()
     wait(window)
     assert warnings
+
+
+def test_song_saved_before_an_error_is_copied_to_a_player_that_had_a_copy(window, tmp_path):
+    fake_download(window, tmp_path)
+    run(window)
+    other = "Batta/Chase/01 - Chase.m4a"
+
+    def download(link, **_):
+        file = tmp_path / "pc" / other
+        file.parent.mkdir(parents=True)
+        file.write_text("audio")
+        window.controller.session.to_copy.add(other)
+        raise OSError("disk problem")
+
+    window.controller.session.download = download
+    window.start(LINK)
+    for _ in range(2):
+        wait(window)
+    assert (tmp_path / "player" / other).exists()
+
+
+def test_result_in_the_history_plays_the_file_with_the_name_of_the_history(window, media, tmp_path):
+    file = tmp_path / "pc" / "Coda" / "Great Days" / "03 - Great Days.m4a"
+    file.parent.mkdir(parents=True)
+    file.write_text("audio")
+    window.controller.session.history.add("ghi", "Coda - Great Days")
+    noisy = Song("JoJo Channel", "GREAT DAYS full opening", "JoJo Channel")
+    window.view.show_result("ghi", "GREAT DAYS full opening", noisy)
+    window.view.select(window.view.tracks[-1])
+    press(window, *PLAY)
+    assert media.calls == ["03 - Great Days.m4a", "play"]

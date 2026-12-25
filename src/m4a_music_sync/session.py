@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from m4a_music_sync.library import VideoHistory, find_song, songs_in
+from m4a_music_sync.naming import song_keys
 from m4a_music_sync.player import JsonList, copy_songs, find_player
 from m4a_music_sync.song import from_youtube, improve_with_deezer, with_clean_names
 from m4a_music_sync.sync import sync
@@ -16,7 +17,7 @@ def preview(video):
 
 class Session:
     def __init__(self, settings, folder):
-        self.settings = settings
+        self.settings, self.settings_path = settings, Path(folder) / "settings.json"
         self.to_copy = JsonList(Path(folder) / "to-copy.json")
         self.history = VideoHistory(Path(folder) / "history.json")
         # The last songs seen on the player, to find repeated songs when it is not connected.
@@ -42,6 +43,10 @@ class Session:
 
     def download(self, link, **events):
         """Download the new songs of a link. `events` are the callbacks of `sync`."""
+        if not self.settings.music_folder:
+            # The user can choose another folder later, and the songs of this one must stay known.
+            self.settings.music_folder = str(self.settings.music_path)
+            self.settings.save(self.settings_path)
         if player := self.player():
             self.on_player.replace(sorted(songs_in(player)))
         owned = map(songs_in, self.settings.owned_paths)
@@ -58,8 +63,10 @@ class Session:
     def copy(self, player, report):
         return copy_songs(self.to_copy, self.settings.owned_paths, player, report)
 
-    def file_of(self, song_path, keys):
+    def file_of(self, video_id, song_path, keys):
         """The file on the PC with this path, or else with the same song. None without a file."""
+        artist, _, title = self.history.videos.get(video_id, "").partition(" - ")
+        keys = keys | song_keys(artist, title) if title else keys
         places = [folder / song_path for folder in self.settings.owned_paths]
         exact = next((place for place in places if place.is_file()), None)
         return exact or find_song(self.settings.owned_paths, keys)

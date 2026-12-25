@@ -79,8 +79,9 @@ class Sound(QObject):
     def start(self, track):
         self.stop()
         self.view.sound_track, self.view.sound_position = track, 0.0
-        owned = track.path and track.state != "found"
-        file = owned and self.session.file_of(track.path, song_keys(track.artist, track.title))
+        owned = track.state != "found" or track.video_id in self.session.history
+        keys = song_keys(track.artist, track.title)
+        file = owned and self.session.file_of(track.video_id, track.path, keys)
         if file:
             self.play(QUrl.fromLocalFile(str(file)))
         elif track.video_id in self.addresses:
