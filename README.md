@@ -53,10 +53,14 @@ run. A song already on the player is not copied again, and nothing is deleted fr
 
 ## Ideas
 
+- Eject the player from the window after the copy.
 - Add a listen button next to the `Baixar` button of each result.
-
+- Show the songs that are on the player when it is connected, and add new ones from there.
+- Name songs better when Deezer does not have them. Today the channel can become the artist, and a
+  title such as `Metallica: Master of Puppets (Manchester, England - June 18, 2019)` is cut at the
+  hyphen.
+- Installer for Windows, with FFmpeg and Deno.
 - Search by song name in the terminal, and accept Spotify links as the source of names.
-- Show the songs that are on the player when it is connected.
 - Recognize a repeated song when one source writes the artist in Japanese and the other in Latin
   letters. Today it is downloaded again.
 - Find a better version of a song: first the right version, then an official channel, then the
