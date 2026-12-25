@@ -37,6 +37,8 @@ def sync(
     known,
     on_saved=lambda song: None,
     report=lambda stage, song, done, total: None,
+    on_song=lambda video_id, song, state, fraction=0: None,
+    cancelled=lambda: False,
     improve=improve_with_deezer,
     save=save_song,
 ):
@@ -44,22 +46,33 @@ def sync(
 
     `report` receives the stage ("search", "download" or "process"), the song name,
     the songs done (with fractions) and the total.
+    `on_song` receives each change of one song. The states are "waiting", "repeated",
+    "failed", "downloading", "processing" and "ready". The song is None if unknown.
+    `cancelled` is asked before each song.
     """
     result = Result()
-    songs = _find_new_songs(url, youtube, history, known, report, improve, result)
+    songs = _find_new_songs(
+        url, youtube, history, known, report, on_song, cancelled, improve, result
+    )
     total = len(songs)
     report("download", "", 0, total)
     report("process", "", 0, total)
     for number, (video_id, song) in enumerate(songs):
+        if cancelled():
+            break
 
-        def on_fraction(fraction, name=song.name, number=number):
-            report("download", name, number + fraction, total)
+        def on_fraction(fraction, video_id=video_id, song=song, number=number):
+            report("download", song.name, number + fraction, total)
+            state = "processing" if fraction == 1 else "downloading"
+            on_song(video_id, song, state, fraction)
             if fraction == 1:
-                report("process", name, number, total)
+                report("process", song.name, number, total)
 
         on_fraction(0)
         try:
-            on_saved(save(youtube, video_id, song, music_folder, on_fraction))
+            saved = save(youtube, video_id, song, music_folder, on_fraction)
+            on_saved(saved)
+            on_song(video_id, saved, "ready")
             history.add(video_id, song.name)
             result.new.append(song.name)
         except YouTubeBlocked:
@@ -67,21 +80,25 @@ def sync(
             break
         except (DownloadFailed, subprocess.CalledProcessError):
             result.failed.append(song.name)
+            on_song(video_id, song, "failed")
         report("download", "", number + 1, total)
         report("process", "", number + 1, total)
     return result
 
 
-def _find_new_songs(url, youtube, history, known, report, improve, result):
+def _find_new_songs(url, youtube, history, known, report, on_song, cancelled, improve, result):
     report("search", "", 0, 1)
     videos = [video for video in youtube.videos(url) if video["id"] not in history]
     seen, songs = set(known), []
     for number, video in enumerate(videos):
+        if cancelled():
+            return []
         video_id = video["id"]
         # The playlist already has title and channel, so a repeated song needs no request.
         if video.get("title") and seen & (listed := from_youtube(video)).keys:
             history.add(video_id, listed.name)
             result.repeated.append(listed.name)
+            on_song(video_id, listed, "repeated")
             continue
         try:
             original = from_youtube(youtube.info(video_id))
@@ -90,14 +107,17 @@ def _find_new_songs(url, youtube, history, known, report, improve, result):
             return songs
         except DownloadFailed:
             result.failed.append(f"https://youtu.be/{video_id}")
+            on_song(video_id, from_youtube(video) if video.get("title") else None, "failed")
         else:
             song = with_clean_names(improve(original))
             keys = original.keys | song.keys
             if seen & keys:
                 history.add(video_id, song.name)
                 result.repeated.append(song.name)
+                on_song(video_id, song, "repeated")
             else:
                 songs.append((video_id, song))
+                on_song(video_id, song, "waiting")
             seen |= keys
             report("search", song.name, number, len(videos))
     report("search", "", len(videos), len(videos))

@@ -3,16 +3,14 @@
 import argparse
 import shutil
 import sys
-from functools import partial
 from pathlib import Path
 
 from m4a_music_sync.folders import pick_folder
-from m4a_music_sync.library import VideoHistory, songs_in
-from m4a_music_sync.player import JsonList, copy_songs, drive_label, find_player
+from m4a_music_sync.player import drive_label
 from m4a_music_sync.screen import Timeline
+from m4a_music_sync.session import Session
 from m4a_music_sync.settings import Settings, settings_folder
-from m4a_music_sync.sync import sync
-from m4a_music_sync.youtube import DownloadFailed, YouTube, is_link
+from m4a_music_sync.youtube import DownloadFailed, is_link
 
 QUESTION = """
 Cole um link do YouTube,
@@ -52,31 +50,31 @@ def choose_folders(settings, settings_path, ask=input, pick=pick_folder, label_o
         settings.save(settings_path)
 
 
-def connected_player(settings):
-    return find_player(settings.player_folder, settings.player_label)
-
-
-def wait_for_player(settings, waiting, ask=input):
+def wait_for_player(session, ask=input):
     """Return the player, or None when the user leaves the copy for later."""
+    waiting = len(session.to_copy.items)
     question = f"{waiting} para copiar. Conecte o player e aperte Enter (ou digite N para depois): "
-    while not (player := connected_player(settings)):
+    while not (player := session.player()):
         if ask(question).strip().lower() == "n":
             return None
     return player
 
 
-def copy_to_player(settings, to_copy, timeline, interactive):
+def copy_to_player(session, timeline, interactive):
     """Return the player when it has all the songs, or None when songs still wait."""
-    player = connected_player(settings)
+    to_copy = session.to_copy
+    player = session.player()
     if to_copy.items and not player and interactive:
         with timeline.paused():
-            player = wait_for_player(settings, len(to_copy.items))
+            player = wait_for_player(session)
     if not player:
         return None
     if to_copy.items:
         timeline.do_not_unplug()
     timeline.report("copy", "", 0, len(to_copy.items))
-    copy_songs(to_copy, settings.music_path, player, partial(timeline.report, "copy"))
+    session.copy(
+        player, lambda name, done, total: timeline.report("copy", Path(name).stem, done, total)
+    )
     # Waiting songs that the player already had report no progress.
     timeline.report("copy", "", 1, 1)
     return player
@@ -118,32 +116,18 @@ def main():
         choose_folders(settings, settings_path)
     link = args.link or ask_link(settings, settings_path)
 
-    to_copy = JsonList(args.settings_folder / "to-copy.json")
-    # The last songs seen on the player, so repeated songs are found when it is not connected.
-    on_player = JsonList(args.settings_folder / "on-player.json")
-    if player := connected_player(settings):
-        on_player.replace(sorted(songs_in(player)))
-    known = set().union(*map(songs_in, settings.owned_paths), map(tuple, on_player.items))
-
+    session = Session(settings, args.settings_folder)
     player, copy_error = None, None
     try:
         with Timeline() as timeline:
-            result = sync(
-                link,
-                YouTube(settings.browser),
-                settings.music_path,
-                VideoHistory(args.settings_folder / "history.json"),
-                known,
-                on_saved=lambda song: to_copy.add(song.path),
-                report=timeline.report,
-            )
+            result = session.download(link, report=timeline.report)
             try:
-                player = copy_to_player(settings, to_copy, timeline, interactive)
+                player = copy_to_player(session, timeline, interactive)
             except OSError as error:
                 copy_error = error
     except DownloadFailed:
         sys.exit("Não consegui abrir esse link. Ele existe e não é privado?")
-    show_summary(result, settings, to_copy)
+    show_summary(result, settings, session.to_copy)
     if copy_error:
         print(f"A cópia para o player parou: {copy_error}")
     if player:

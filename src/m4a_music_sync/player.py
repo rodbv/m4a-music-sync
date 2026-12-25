@@ -66,10 +66,10 @@ class JsonList:
         self.replace(other for other in self.items if other != item)
 
 
-def copy_songs(to_copy, music_folder, player_folder, report=lambda song, done, total: None):
+def copy_songs(to_copy, music_folder, player_folder, report=lambda name, done, total: None):
     """Copy the waiting songs. A song leaves the list only when it is on the player.
 
-    `report` receives the song name, the bytes already copied and the total bytes.
+    `report` receives the file name, the bytes already copied and the total bytes.
     """
     names = _missing_songs(to_copy, Path(music_folder), songs_in(player_folder))
     total = sum((Path(music_folder) / name).stat().st_size for name in names)
@@ -78,7 +78,7 @@ def copy_songs(to_copy, music_folder, player_folder, report=lambda song, done, t
         source = Path(music_folder) / name
         for size in _copy_file(source, Path(player_folder) / name):
             done += size
-            report(source.stem, done, total)
+            report(name, done, total)
         to_copy.remove(name)
     if hasattr(os, "sync"):
         os.sync()  # Folder entries, which fsync of the files does not include.

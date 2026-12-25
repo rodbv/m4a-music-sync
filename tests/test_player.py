@@ -39,7 +39,7 @@ def test_progress_counts_the_bytes_of_all_waiting_songs(pc, to_copy, tmp_path):
     to_copy.add("Batta/Chase/01 - Chase.m4a")
     reports = []
     copy_songs(to_copy, pc, tmp_path / "player", lambda *report: reports.append(report))
-    assert reports == [("01 - Great Days", 5, 13), ("01 - Chase", 13, 13)]
+    assert reports == [(SONG, 5, 13), ("Batta/Chase/01 - Chase.m4a", 13, 13)]
 
 
 def test_song_on_the_player_in_another_album_is_not_copied(pc, to_copy, tmp_path):
