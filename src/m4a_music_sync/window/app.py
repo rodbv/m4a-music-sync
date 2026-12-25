@@ -13,6 +13,7 @@ from m4a_music_sync.links import clean_link, words_to_search
 from m4a_music_sync.session import Session
 from m4a_music_sync.settings import BrokenSettings, Settings, settings_folder
 from m4a_music_sync.single import ALREADY_OPEN, lock
+from m4a_music_sync.states import SoundState
 from m4a_music_sync.window.controller import Controller
 from m4a_music_sync.window.covers import Covers
 from m4a_music_sync.window.options import Options
@@ -52,7 +53,7 @@ class Window(QStackedWidget):
         self.drawing.start()
 
     def draw(self):
-        moving = self.view.running or self.view.sound in ("loading", "playing")
+        moving = self.view.running or self.view.sound in (SoundState.LOADING, SoundState.PLAYING)
         interval = FAST if moving else SLOW
         self.sound.follow()
         self.view.clock += self.drawing.interval() / 1000

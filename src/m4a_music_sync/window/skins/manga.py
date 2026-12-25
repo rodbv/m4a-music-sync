@@ -5,6 +5,7 @@ import math
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainterPath, QPen
 
+from m4a_music_sync.states import STAGES, State
 from m4a_music_sync.window.skins.base import (
     CENTER,
     RIGHT,
@@ -18,15 +19,14 @@ from m4a_music_sync.window.skins.base import (
     text_in,
 )
 from m4a_music_sync.window.skins.m2 import fit_m2, paint_song_on_m2
-from m4a_music_sync.window.view_model import STAGES
 
 PINK, GOLD, TEAL, INK = "#ff2e88", "#ffd21f", "#19e3c2", "#140a24"
 STAMPS = {
-    "waiting": ("NA FILA", "#cbbfe0"),
-    "repeated": ("JÁ TEM", "#9b8bb8"),
-    "failed": ("FALHOU", "#ff4040"),
-    "ready": ("PRONTA", TEAL),
-    "on_player": ("NO PLAYER", TEAL),
+    State.WAITING: ("NA FILA", "#cbbfe0"),
+    State.REPEATED: ("JÁ TEM", "#9b8bb8"),
+    State.FAILED: ("FALHOU", "#ff4040"),
+    State.READY: ("PRONTA", TEAL),
+    State.ON_PLAYER: ("NO PLAYER", TEAL),
 }
 
 

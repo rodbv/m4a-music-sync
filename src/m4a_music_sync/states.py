@@ -1,0 +1,37 @@
+"""The stages of one run and the states of one song, shared by the work and by what shows it."""
+
+from enum import StrEnum
+
+
+class Stage(StrEnum):
+    SEARCH = "search"
+    DOWNLOAD = "download"
+    PROCESS = "process"
+    COPY = "copy"
+
+
+class State(StrEnum):
+    FOUND = "found"  # A search result that the user can download.
+    WAITING = "waiting"
+    DOWNLOADING = "downloading"
+    PROCESSING = "processing"
+    READY = "ready"  # On the PC.
+    REPEATED = "repeated"
+    FAILED = "failed"
+    COPYING = "copying"
+    ON_PLAYER = "on_player"
+
+
+class SoundState(StrEnum):
+    STOPPED = "stopped"
+    LOADING = "loading"
+    PLAYING = "playing"
+    PAUSED = "paused"
+
+
+STAGES = {
+    Stage.SEARCH: "Procurar",
+    Stage.DOWNLOAD: "Baixar",
+    Stage.PROCESS: "Arrumar",
+    Stage.COPY: "Copiar",
+}

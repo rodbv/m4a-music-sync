@@ -8,6 +8,7 @@ from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
 from m4a_music_sync.drives import EjectFailed, eject
 from m4a_music_sync.links import video_link
+from m4a_music_sync.states import Stage, State
 from m4a_music_sync.youtube import DownloadFailed
 
 PREPARING = "Preparando..."
@@ -60,7 +61,9 @@ class Worker(QThread):
         result = self.session.download(
             self.link,
             report=lambda stage, _, done, total: self.stage.emit(stage, done, total),
-            on_song=lambda *change: self.song.emit(*change, *([0.0] if len(change) == 3 else [])),
+            on_song=lambda video_id, song, state, fraction=0.0: self.song.emit(
+                video_id, song, state, fraction
+            ),
             cancelled=self.cancel.is_set,
         )
         self.summary.emit(result)
@@ -131,7 +134,7 @@ class Controller(QObject):
     def add(self, video_id):
         """Download a search result now, or after the songs that the user chose before."""
         self.queue.append(video_id)
-        self.view.update_song(video_id, None, "waiting")
+        self.view.update_song(video_id, None, State.WAITING)
         if not self.view.running:
             self.start_next()
 
@@ -189,7 +192,7 @@ class Controller(QObject):
 
     def on_song(self, video_id, song, state, fraction):
         self.view.update_song(video_id, song, state, fraction)
-        if state == "downloading" and self.view.notice == PREPARING:
+        if state == State.DOWNLOADING and self.view.notice == PREPARING:
             self.view.notice = ""
 
     def on_stage(self, stage, done, total):
@@ -219,7 +222,7 @@ class Controller(QObject):
     def on_found(self, songs):
         for result in songs:
             self.view.show_result(*result)
-        self.view.update_stage("search", 1, 1)
+        self.view.update_stage(Stage.SEARCH, 1, 1)
         found = "Clique em uma música e aperte o play do player para ouvir"
         self.view.notice = found if songs else "Não achei essa música"
 

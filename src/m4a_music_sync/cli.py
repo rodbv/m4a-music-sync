@@ -12,6 +12,7 @@ from m4a_music_sync.screen import Timeline
 from m4a_music_sync.session import Session
 from m4a_music_sync.settings import BrokenSettings, Settings, settings_folder
 from m4a_music_sync.single import ALREADY_OPEN, lock
+from m4a_music_sync.states import Stage
 from m4a_music_sync.youtube import DownloadFailed
 
 QUESTION = """
@@ -74,12 +75,12 @@ def copy_to_player(session, timeline, interactive):
         return None
     if to_copy.items:
         timeline.do_not_unplug()
-    timeline.report("copy", "", 0, len(to_copy.items))
+    timeline.report(Stage.COPY, "", 0, len(to_copy.items))
     session.copy(
-        player, lambda name, done, total: timeline.report("copy", Path(name).stem, done, total)
+        player, lambda name, done, total: timeline.report(Stage.COPY, Path(name).stem, done, total)
     )
     # Waiting songs that the player already had report no progress.
-    timeline.report("copy", "", 1, 1)
+    timeline.report(Stage.COPY, "", 1, 1)
     return player
 
 

@@ -5,6 +5,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPolygonF
 from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QScrollArea, QWidget
 
 from m4a_music_sync.links import clean_link
+from m4a_music_sync.states import State
 from m4a_music_sync.window.skins.wheel import control_at
 
 Black = QFont.Weight.Black
@@ -22,6 +23,10 @@ def font(size, weight=Normal, italic=False, family="Fira Sans"):
     result.setWeight(weight)
     result.setItalic(italic)
     return result
+
+
+def mono(size, weight=Black):
+    return font(size, weight, family="JetBrains Mono")
 
 
 def text(p, x, y, value, f, color, width=None):
@@ -84,7 +89,7 @@ class SongList(QWidget):
             area = self.area(index)
             if area.contains(event.position()):
                 button = self.skin.download_button(area)
-                if track.state == "found" and button.contains(event.position()):
+                if track.state == State.FOUND and button.contains(event.position()):
                     self.skin.download.emit(track.video_id)
                 else:
                     self.skin.select.emit(track)

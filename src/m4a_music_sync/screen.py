@@ -6,12 +6,8 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.progress import BarColumn, Progress, TaskProgressColumn, TextColumn
 
-STAGES = {
-    "search": "Procurar",
-    "download": "Baixar",
-    "process": "Arrumar",
-    "copy": "Copiar",
-}
+from m4a_music_sync.states import STAGES, Stage
+
 WAITING, ACTIVE, DONE = "[dim]○", "[yellow]●", "[green]✓"
 
 
@@ -41,7 +37,7 @@ class Timeline:
 
     def report(self, stage, song, done, total):
         finished = done >= total
-        started = done or song or stage == "search"
+        started = done or song or stage == Stage.SEARCH
         self.progress.update(
             self.tasks[stage],
             # A stage with nothing to do is complete.

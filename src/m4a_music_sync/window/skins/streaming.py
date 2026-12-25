@@ -3,6 +3,7 @@
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QLinearGradient
 
+from m4a_music_sync.states import STAGES, State
 from m4a_music_sync.window.skins.base import (
     CENTER,
     RIGHT,
@@ -15,7 +16,6 @@ from m4a_music_sync.window.skins.base import (
     text_in,
 )
 from m4a_music_sync.window.skins.m2 import fit_m2, paint_song_on_m2
-from m4a_music_sync.window.view_model import STAGES
 
 PURPLE, LIME, DARK = "#8b5cff", "#c6ff4a", "#12121c"
 
@@ -110,7 +110,7 @@ class Streaming(Skin):
         if track.at_work or track is self.view.selected:
             p.setBrush(QColor("#232336"))
             p.drawRoundedRect(box, 12, 12)
-            if track.state == "downloading":
+            if track.state == State.DOWNLOADING:
                 p.setBrush(QColor("#38305f"))
                 width = max(24, box.width() * track.fraction)
                 p.drawRoundedRect(QRectF(box.x(), box.y(), width, box.height()), 12, 12)
@@ -120,10 +120,10 @@ class Streaming(Skin):
         color = "#77778c" if track.faded else "white"
         text(p, 78, y + 31, track.title, font(17, DemiBold), color, width)
         text(p, 78, y + 52, track.artist, font(14), "#8d8da6", width)
-        color = {"failed": "#ff5c7a", "ready": LIME, "on_player": LIME}.get(
+        color = {State.FAILED: "#ff5c7a", State.READY: LIME, State.ON_PLAYER: LIME}.get(
             track.state, "#a99cff" if track.at_work else "#6b6b80"
         )
-        if track.state == "found":
+        if track.state == State.FOUND:
             button = self.download_button(area)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(PURPLE))

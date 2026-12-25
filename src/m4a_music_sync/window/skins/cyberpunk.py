@@ -3,6 +3,7 @@
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QLinearGradient, QPainterPath, QPen
 
+from m4a_music_sync.states import STAGES, State
 from m4a_music_sync.window.skins.base import (
     CENTER,
     LEFT,
@@ -11,25 +12,21 @@ from m4a_music_sync.window.skins.base import (
     Normal,
     Skin,
     font,
+    mono,
     polygon,
     slanted,
     text,
     text_in,
 )
 from m4a_music_sync.window.skins.m2 import fit_m2, paint_song_on_m2
-from m4a_music_sync.window.view_model import STAGES
 
 YELLOW, RED, CYAN, BLACK = "#fcee0a", "#ff003c", "#00f0ff", "#08080c"
 TAGS = {
-    "repeated": ("JÁ TEM", "#2b2b38", "#9a9aac"),
-    "failed": ("FALHOU", RED, "white"),
-    "ready": ("PRONTA", "#083a40", CYAN),
-    "on_player": ("NO PLAYER", CYAN, BLACK),
+    State.REPEATED: ("JÁ TEM", "#2b2b38", "#9a9aac"),
+    State.FAILED: ("FALHOU", RED, "white"),
+    State.READY: ("PRONTA", "#083a40", CYAN),
+    State.ON_PLAYER: ("NO PLAYER", CYAN, BLACK),
 }
-
-
-def mono(size, weight=Black):
-    return font(size, weight, family="JetBrains Mono")
 
 
 def cut(x, y, w, h, c):
@@ -170,7 +167,7 @@ class Cyberpunk(Skin):
         p.setPen(QPen(QColor(border), 2 if now or selected else 1))
         p.setBrush(QColor("#22200a" if now else "#111119"))
         p.drawPolygon(cut(2, y, width, height, 10))
-        if track.state == "downloading":
+        if track.state == State.DOWNLOADING:
             bar = QRectF(2, y + height - 4, (width - 10) * track.fraction, 4)
             p.fillRect(bar, QColor(YELLOW))
         text(p, 14, y + 29, f"{index + 1:02d}", mono(13), "#5d5d70")
@@ -182,7 +179,7 @@ class Cyberpunk(Skin):
         label, back, front = TAGS.get(
             track.state, (track.label().upper(), "", YELLOW if now else "#6a6a7c")
         )
-        if track.state == "found":
+        if track.state == State.FOUND:
             back, front = YELLOW, BLACK
         if back:
             p.setPen(Qt.PenStyle.NoPen)

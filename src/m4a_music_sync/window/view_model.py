@@ -3,20 +3,20 @@
 from dataclasses import dataclass
 
 from m4a_music_sync.naming import names_in
+from m4a_music_sync.states import STAGES, SoundState, Stage, State
 
-STAGES = {"search": "Procurar", "download": "Baixar", "process": "Arrumar", "copy": "Copiar"}
 STATES = {
-    "found": "baixar",
-    "waiting": "na fila",
-    "downloading": "baixando",
-    "processing": "arrumando",
-    "ready": "pronta",
-    "repeated": "repetida",
-    "failed": "falhou",
-    "copying": "copiando",
-    "on_player": "no player",
+    State.FOUND: "baixar",
+    State.WAITING: "na fila",
+    State.DOWNLOADING: "baixando",
+    State.PROCESSING: "arrumando",
+    State.READY: "pronta",
+    State.REPEATED: "repetida",
+    State.FAILED: "falhou",
+    State.COPYING: "copiando",
+    State.ON_PLAYER: "no player",
 }
-AT_WORK = {"downloading", "processing", "copying"}
+AT_WORK = {State.DOWNLOADING, State.PROCESSING, State.COPYING}
 
 
 @dataclass
@@ -27,7 +27,7 @@ class Track:
     path: str = ""
     video_id: str = ""
     duration: int = 0
-    state: str = "waiting"
+    state: State = State.WAITING
     fraction: float = 0
 
     @property
@@ -36,13 +36,13 @@ class Track:
 
     @property
     def faded(self):
-        return self.state in ("repeated", "failed")
+        return self.state in (State.REPEATED, State.FAILED)
 
     def label(self):
         detail = ""
-        if self.state == "downloading":
+        if self.state == State.DOWNLOADING:
             detail = f" {self.fraction:.0%}"
-        elif self.state == "found":
+        elif self.state == State.FOUND:
             detail = f" {self.duration // 60}:{self.duration % 60:02d}"
         return STATES[self.state] + detail
 
@@ -56,7 +56,7 @@ class ViewModel:
         self.ejecting = False
         self.free_space = ""
         self.songs_waiting = 0
-        self.sound = "stopped"  # Or "loading", "playing" and "paused".
+        self.sound = SoundState.STOPPED
         self.sound_track = None
         self.sound_position = 0.0  # Seconds.
         self.start_run()
@@ -91,7 +91,7 @@ class ViewModel:
 
     def show_result(self, video_id, title, song):
         """The list shows the YouTube title, which tells the versions of a song apart."""
-        self.update_song(video_id, song, "found")
+        self.update_song(video_id, song, State.FOUND)
         self._by_video[video_id].title = title
 
     def update_stage(self, stage, done, total):
@@ -99,40 +99,40 @@ class ViewModel:
 
     def update_copy(self, name, done, total):
         """`name` is the file at work, as Artist/Album/Artist - Title.m4a."""
-        self.update_stage("copy", done, total)
+        self.update_stage(Stage.COPY, done, total)
         # Another version in the search results can have the same path.
         track = next(
-            (track for track in self.tracks if track.path == name and track.state != "found"),
+            (track for track in self.tracks if track.path == name and track.state != State.FOUND),
             None,
         )
         if not track:
             artist, title = names_in(name)
             track = Track(title, artist, path=name)
             self.tracks.append(track)
-        if self.current is not track and self.current and self.current.state == "copying":
-            self.current.state = "on_player"
-        track.state, self.current = "copying", track
+        if self.current is not track and self.current and self.current.state == State.COPYING:
+            self.current.state = State.ON_PLAYER
+        track.state, self.current = State.COPYING, track
 
     def finish_copy(self):
         for track in self.tracks:
-            if track.state in ("copying", "ready"):
-                track.state = "on_player"
-        self.stages["copy"] = 1.0
+            if track.state in (State.COPYING, State.READY):
+                track.state = State.ON_PLAYER
+        self.stages[Stage.COPY] = 1.0
         self.copying, self.copied, self.current = False, True, None
 
     def stop_copy(self):
         """After an error, the song at work goes back to the queue."""
         for track in self.tracks:
-            if track.state == "copying":
-                track.state = "ready"
+            if track.state == State.COPYING:
+                track.state = State.READY
         self.copying, self.current = False, None
 
     def settle(self, known_videos, queued):
         """After a run, no song stays at work: it is a repeated one, or the user can ask again."""
         for track in self.tracks:
-            unfinished = track.state in ("waiting", "downloading", "processing")
+            unfinished = track.state in (State.WAITING, State.DOWNLOADING, State.PROCESSING)
             if unfinished and track.video_id not in queued:
-                track.state = "repeated" if track.video_id in known_videos else "found"
+                track.state = State.REPEATED if track.video_id in known_videos else State.FOUND
 
     def select(self, track):
         """Show this song large. The second click returns to the song at work."""
@@ -141,7 +141,7 @@ class ViewModel:
     @property
     def hero(self):
         """The song to show large: the one the user clicked, the one that plays or is at work."""
-        playing = self.sound_track if self.sound != "stopped" else None
+        playing = self.sound_track if self.sound != SoundState.STOPPED else None
         return self.selected or playing or self.current or (self.tracks[0] if self.tracks else None)
 
     @property

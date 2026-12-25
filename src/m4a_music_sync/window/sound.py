@@ -4,6 +4,7 @@ from PySide6.QtCore import QObject, QThread, QUrl, Signal
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 
 from m4a_music_sync.naming import song_keys
+from m4a_music_sync.states import SoundState, State
 from m4a_music_sync.youtube import DownloadFailed
 
 
@@ -44,23 +45,23 @@ class Sound(QObject):
             self.play_or_pause()
         elif control == "move":
             self.move(int(value))
-        elif self.view.sound in ("playing", "paused"):
+        elif self.view.sound in (SoundState.PLAYING, SoundState.PAUSED):
             self.media.setPosition(int(value * self.media.duration()))
 
     def play_or_pause(self):
         track = self.view.hero
         if not track:
             return
-        if self.view.sound == "stopped" or track is not self.view.sound_track:
+        if self.view.sound == SoundState.STOPPED or track is not self.view.sound_track:
             self.start(track)
-        elif self.view.sound == "loading":
+        elif self.view.sound == SoundState.LOADING:
             self.stop()
-        elif self.view.sound == "playing":
+        elif self.view.sound == SoundState.PLAYING:
             self.media.pause()
-            self.view.sound = "paused"
+            self.view.sound = SoundState.PAUSED
         else:
             self.media.play()
-            self.view.sound = "playing"
+            self.view.sound = SoundState.PLAYING
 
     def move(self, step):
         """Show the next or previous song. It also plays when a song was playing."""
@@ -71,7 +72,7 @@ class Sound(QObject):
             place = -step
         if not 0 <= place + step < len(tracks):
             return
-        was_active = self.view.sound in ("playing", "loading")
+        was_active = self.view.sound in (SoundState.PLAYING, SoundState.LOADING)
         self.view.selected = tracks[place + step]
         if was_active:
             self.start(self.view.selected)
@@ -79,7 +80,7 @@ class Sound(QObject):
     def start(self, track):
         self.stop()
         self.view.sound_track, self.view.sound_position = track, 0.0
-        owned = track.state != "found" or track.video_id in self.session.history
+        owned = track.state != State.FOUND or track.video_id in self.session.history
         keys = song_keys(track.artist, track.title)
         file = owned and self.session.file_of(track.video_id, track.path, keys)
         if file:
@@ -87,7 +88,7 @@ class Sound(QObject):
         elif track.video_id in self.addresses:
             self.play(QUrl(self.addresses[track.video_id]))
         elif track.video_id:
-            self.view.sound = "loading"
+            self.view.sound = SoundState.LOADING
             self.find(track)
 
     def find(self, track):
@@ -99,18 +100,18 @@ class Sound(QObject):
     def play(self, source):
         self.media.setSource(source)
         self.media.play()
-        self.view.sound = "playing"
+        self.view.sound = SoundState.PLAYING
 
     def stop(self):
-        if self.view.sound != "stopped":
-            self.view.sound = "stopped"
+        if self.view.sound != SoundState.STOPPED:
+            self.view.sound = SoundState.STOPPED
             self.media.stop()
             self.media.setSource(QUrl())
         self.view.sound_position = 0.0
 
     def follow(self):
         """Stop when the player shows another song."""
-        if self.view.sound != "stopped" and self.view.hero is not self.view.sound_track:
+        if self.view.sound != SoundState.STOPPED and self.view.hero is not self.view.sound_track:
             self.stop()
 
     def close(self):
@@ -125,7 +126,7 @@ class Sound(QObject):
         if finder.address:
             self.addresses[track.video_id] = finder.address
         current = self.view.sound_track
-        if self.view.sound != "loading" or current.video_id != track.video_id:
+        if self.view.sound != SoundState.LOADING or current.video_id != track.video_id:
             return
         if finder.address:
             self.play(QUrl(finder.address))
@@ -133,12 +134,12 @@ class Sound(QObject):
             self.fail()
 
     def on_position(self, milliseconds):
-        if self.view.sound != "stopped":
+        if self.view.sound != SoundState.STOPPED:
             self.view.sound_position = milliseconds / 1000
 
     def on_duration(self, milliseconds):
         """Songs that waited since an earlier run have no duration in the list."""
-        if self.view.sound != "stopped" and not self.view.sound_track.duration:
+        if self.view.sound != SoundState.STOPPED and not self.view.sound_track.duration:
             self.view.sound_track.duration = milliseconds // 1000
 
     def on_status(self, status):
@@ -146,7 +147,7 @@ class Sound(QObject):
             self.stop()
 
     def on_error(self, *_):
-        if self.view.sound != "stopped":
+        if self.view.sound != SoundState.STOPPED:
             # The address of a sound expires after some hours.
             self.addresses.pop(self.view.sound_track.video_id, None)
             self.fail()

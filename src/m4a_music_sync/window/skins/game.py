@@ -1,17 +1,13 @@
-"""Game inventory: songs are loot and the run is a mission."""
+"""Game inventory: each song is an item in a slot."""
 
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QPen
 
-from m4a_music_sync.window.skins.base import CENTER, Black, Normal, Skin, font, text, text_in
+from m4a_music_sync.states import STAGES, State
+from m4a_music_sync.window.skins.base import CENTER, Normal, Skin, mono, text, text_in
 from m4a_music_sync.window.skins.m2 import fit_m2, paint_song_on_m2
-from m4a_music_sync.window.view_model import STAGES
 
 CYAN, ORANGE, GREEN, RED, LINE = "#3df2ff", "#ffa630", "#6dff7a", "#ff4d5e", "#1d4454"
-
-
-def mono(size, weight=Black):
-    return font(size, weight, family="JetBrains Mono")
 
 
 class Game(Skin):
@@ -53,11 +49,11 @@ class Game(Skin):
         bottom = h - 128
         self.paint_player(p, QRectF(24, 88, 290, bottom - 104))
         states = [track.state for track in self.view.tracks]
-        repeated, failed = states.count("repeated"), states.count("failed")
-        new = len(states) - repeated - failed - states.count("found")
+        repeated, failed = states.count(State.REPEATED), states.count(State.FAILED)
+        new = len(states) - repeated - failed - states.count(State.FOUND)
         title = f"MÚSICAS  novas {new} · repetidas {repeated} · falhas {failed}"
         self.box(p, QRectF(330, 88, w - 354, bottom - 104), title)
-        self.paint_mission(p, QRectF(24, bottom, w - 48, 108))
+        self.paint_stages(p, QRectF(24, bottom, w - 48, 108))
 
     def box(self, p, area, title, color=LINE):
         p.setPen(QPen(QColor(color), 2))
@@ -80,7 +76,7 @@ class Game(Skin):
         wrap = Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignHCenter
         p.drawText(details, int(wrap), info)
 
-    def paint_mission(self, p, area):
+    def paint_stages(self, p, area):
         self.box(p, area, "PROGRESSO")
         width = (area.width() - 28 - 36) / 4
         for i, (stage, name) in enumerate(STAGES.items()):
@@ -104,10 +100,10 @@ class Game(Skin):
     def paint_song(self, p, index, track, area):
         box = area.adjusted(2, 2, -10, -10)
         color = {
-            "repeated": "#3a5560",
-            "failed": RED,
-            "ready": ORANGE,
-            "on_player": GREEN,
+            State.REPEATED: "#3a5560",
+            State.FAILED: RED,
+            State.READY: ORANGE,
+            State.ON_PLAYER: GREEN,
         }.get(track.state, CYAN if track.at_work or track is self.view.selected else LINE)
         p.setPen(QPen(QColor(color), 3 if track.at_work else 2))
         p.setBrush(QColor("#143445" if track is self.view.selected else "#0a1822"))
@@ -123,12 +119,12 @@ class Game(Skin):
         p.setClipRect(box)
         p.drawText(QRectF(x, box.y() + 8, width, 38), int(Qt.TextFlag.TextWordWrap), track.title)
         text(p, x, box.y() + 62, track.artist, mono(12, Normal), "#6f97a5", width)
-        if track.state == "found":
+        if track.state == State.FOUND:
             button = self.download_button(area)
             p.fillRect(button, QColor(CYAN))
             text_in(p, button, CENTER, track.label().upper(), mono(12), "#04090e")
         else:
             text(p, x, box.y() + 84, track.label().upper(), mono(12), color, width)
-        if track.state == "downloading":
+        if track.state == State.DOWNLOADING:
             bar = QRectF(box.x(), box.bottom() - 6, box.width() * track.fraction, 6)
             p.fillRect(bar, QColor(CYAN))

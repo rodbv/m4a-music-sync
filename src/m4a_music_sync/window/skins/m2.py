@@ -6,6 +6,7 @@ from pathlib import PurePosixPath
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QLinearGradient, QPainterPath, QPen
 
+from m4a_music_sync.states import SoundState
 from m4a_music_sync.window.skins.base import CENTER, LEFT, RIGHT, DemiBold, font, polygon, text_in
 from m4a_music_sync.window.skins.wheel import BUTTON, MARGIN, PROGRESS, WHEEL, wheel_center
 
@@ -45,7 +46,7 @@ def paint_song_on_m2(p, skin, body, outline):
         position=tracks.index(track) + 1 if track in tracks else 0,
         count=len(tracks),
         seconds=view.sound_position if sounds else 0,
-        sound=view.sound if sounds else "stopped",
+        sound=view.sound if sounds else SoundState.STOPPED,
         clock=view.clock,
     )
     paint_connection(p, body, *view.connection)
@@ -94,7 +95,7 @@ def paint_m2(p, body, outline, track, cover, position, count, seconds, sound, cl
         paint_progress(p, row(PROGRESS, 4), played)
         times, tiny = row(0.42, 14), font(w * 0.054, DemiBold)
         text_in(p, times, LEFT, clock_text(seconds), tiny, GRAY)
-        middle = "carregando" if sound == "loading" else f"{position:04d}/{count:04d}"
+        middle = "carregando" if sound == SoundState.LOADING else f"{position:04d}/{count:04d}"
         text_in(p, times, CENTER, middle, tiny, GRAY)
         text_in(p, times, RIGHT, clock_text(track.duration), tiny, GRAY)
         paint_controls(p, row(0.47, w * 0.13), w, sound, clock)
@@ -139,10 +140,10 @@ def paint_controls(p, area, w, sound, clock):
     p.drawEllipse(center, radius, radius)
     p.setBrush(QColor("black"))
     x, y, half = center.x(), center.y(), radius / 2
-    if sound == "playing":
+    if sound == SoundState.PLAYING:
         for side in (-1, 1):
             p.drawRect(QRectF(x + side * radius * 0.3 - 1, y - half, 2, radius))
-    elif sound == "loading":
+    elif sound == SoundState.LOADING:
         p.setPen(QPen(QColor(BLUE), 2.5))
         circle = QRectF(x - radius, y - radius, radius * 2, radius * 2)
         p.drawArc(circle, int(-clock * 360 * 16) % 5760, 100 * 16)
