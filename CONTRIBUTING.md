@@ -19,7 +19,7 @@ The tests do not use the network, a sound card or a player.
 
 | Path | Content |
 |---|---|
-| `links.py`, `youtube.py`, `song.py` | find the video, download it, and find the right names |
+| `youtube.py`, `song.py` | find the video, download it, and find the right names |
 | `naming.py` | how songs and files are called, and how two names are compared |
 | `library.py`, `storage.py`, `settings.py` | the songs on a disk, and the data files |
 | `sync.py`, `player.py`, `session.py` | skip owned songs, copy the new ones to the player |
@@ -32,7 +32,7 @@ The tests do not use the network, a sound card or a player.
 Modules outside `window/` never import from it, so they can be tested without a window.
 
 - **New look:** write a subclass of `Skin` and register it in `window/skins/__init__.py`. A skin
-  only draws the view model. The tests then run on it too.
+  chooses colors, fonts and shapes. `Skin` decides the positions, which are the same in all of them. The tests then run on it too.
 - **New slow work:** write a subclass of `Worker` in `window/workers.py`, and start it from a method
   of `Controller`. Only `Controller` changes the view model, never the worker.
 

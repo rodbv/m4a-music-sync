@@ -34,8 +34,7 @@ def found(window):
         [(name, name, SONG) for name in ("old", "abc", "def")],
         {"old"},
     )
-    window.controller.switch_search()
-    window.controller.switch_search()
+    window.controller.switch_search("playlists")
     window.search("jojo")
     wait_for_search(window)
     return window
@@ -58,18 +57,18 @@ def test_click_on_a_playlist_shows_its_songs_and_the_way_back(found, skin):
     found.show()
     skin = found.currentWidget()
     skin.refresh()
-    assert skin.kind.text().lower() == "playlists"
+    assert skin.places["playlists"].text().lower() == "playlists"
     assert not skin.all.isVisible()
     place = skin.songs.area(0).topLeft().toPoint() + QPoint(30, 30)
     QTest.mouseClick(skin.songs, Qt.MouseButton.LeftButton, pos=place)
     wait_for_search(found)
     assert states(found) == {"abc": "found", "def": "found", "old": "repeated"}
     skin.refresh()
-    assert skin.kind.text().lower() == "voltar"
-    skin.kind.click()
+    assert skin.places["playlists"].text().lower() == "‹ voltar"
+    skin.places["playlists"].click()
     skin.refresh()
     assert states(found) == {"PL1": "playlist", "OL2": "playlist"}
-    assert skin.kind.text().lower() == "playlists"
+    assert skin.places["playlists"].text().lower() == "playlists"
 
 
 def test_open_playlist_downloads_nothing_before_the_choice(opened):
@@ -92,7 +91,7 @@ def test_download_all_downloads_only_the_new_songs(opened, skin):
 def test_way_back_keeps_the_songs_of_the_queue(opened):
     opened.view.running = True
     opened.view.update_song("abc", None, "waiting")
-    opened.controller.switch_search()
+    opened.controller.switch_search("playlists")
     opened.view.running = False
     assert states(opened) == {"PL1": "playlist", "OL2": "playlist", "abc": "waiting"}
 
@@ -120,12 +119,17 @@ def test_play_on_a_playlist_plays_nothing(found):
     assert found.view.sound == "stopped"
 
 
-def test_place_of_the_search_goes_around_and_is_saved(window):
-    places = []
-    for _ in range(3):
-        window.controller.switch_search()
-        places.append(Settings.load(window.settings_path).search_in)
-    assert places == ["videos", "playlists", "songs"]
+def test_place_of_the_search_is_saved(window):
+    window.controller.switch_search("playlists")
+    assert Settings.load(window.settings_path).search_in == "playlists"
+
+
+def test_other_place_leaves_the_open_playlist_and_repeats_the_search(opened):
+    opened.controller.session.search = lambda words: [("new", words, SONG)]
+    opened.controller.switch_search("songs")
+    wait_for_search(opened)
+    assert states(opened) == {"new": "found"}
+    assert not opened.view.is_playlist
 
 
 def test_playlist_knows_the_songs_of_the_history_the_pc_and_the_player(

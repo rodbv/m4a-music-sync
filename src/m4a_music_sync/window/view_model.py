@@ -12,7 +12,7 @@ STATES = {
     State.DOWNLOADING: "baixando",
     State.PROCESSING: "arrumando",
     State.READY: "pronta",
-    State.REPEATED: "repetida",
+    State.REPEATED: "já tem",
     State.FAILED: "falhou",
     State.COPYING: "copiando",
     State.ON_PLAYER: "no player",
@@ -55,8 +55,6 @@ class Track:
         detail = ""
         if self.state == State.DOWNLOADING:
             detail = f" {self.fraction:.0%}"
-        elif self.state == State.FOUND:
-            detail = f" {self.duration // 60}:{self.duration % 60:02d}"
         return STATES[self.state] + detail
 
 

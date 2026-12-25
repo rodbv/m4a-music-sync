@@ -135,17 +135,18 @@ def test_button_changes_the_search_and_repeats_it(window, skin):
     window.search("great days")
     wait(window)
     skin.refresh()
-    assert skin.kind.text().lower() == "yt music"
-    skin.kind.click()
+    assert skin.places["songs"].isChecked()
+    skin.places["videos"].click()
     wait(window)
     skin.refresh()
-    assert skin.kind.text().lower() == "youtube"
+    assert skin.places["videos"].isChecked()
+    assert not skin.places["songs"].isChecked()
     assert [track.video_id for track in window.view.tracks] == ["videos"]
     assert Settings.load(window.settings_path).search_in == "videos"
 
 
 def test_button_before_a_search_only_changes_the_place(window):
-    window.currentWidget().kind.click()
+    window.currentWidget().places["videos"].click()
     assert not window.view.searching
     assert window.view.search_in == "videos"
 
@@ -159,7 +160,15 @@ def test_buttons_do_not_cover_each_other_in_the_smallest_window(window, skin):
     window.view.show_results([(name, name, SONG) for name in ("a", "b")])
     window.view.is_playlist = window.view.running = True
     skin.refresh()
-    buttons = [skin.all, skin.order, skin.kind, skin.go, skin.stop_button, skin.skins, skin.options]
+    buttons = [
+        skin.all,
+        skin.order,
+        *skin.places.values(),
+        skin.go,
+        skin.stop_button,
+        skin.skins,
+        skin.options,
+    ]
     for number, button in enumerate(buttons):
         assert button.isVisible()
         for other in buttons[number + 1 :]:

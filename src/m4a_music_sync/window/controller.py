@@ -103,16 +103,16 @@ class Controller(QObject):
             "A busca falhou. A internet está funcionando?",
         )
 
-    def switch_search(self):
-        """Leave the open playlist. Without one, search in the next place."""
+    def switch_search(self, place):
+        """Search in this `SearchIn`. For PLAYLISTS, an open playlist returns to the others."""
         if self.view.searching:
             return
-        if self.view.is_playlist:
-            self.close_playlist()
+        if place == self.view.search_in:
+            if self.view.is_playlist:
+                self.close_playlist()
             return
-        settings, places = self.session.settings, list(SearchIn)
-        place = places[(places.index(self.view.search_in) + 1) % len(places)]
-        settings.search_in = self.view.search_in = place
+        settings = self.session.settings
+        settings.search_in = self.view.search_in = SearchIn(place)
         settings.save(self.session.settings_path)
         if self.last_words:
             self.search(self.last_words)

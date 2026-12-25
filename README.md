@@ -6,13 +6,13 @@ portable player. Songs that you already have are skipped.
 | | |
 |---|---|
 | ![Cyberpunk skin](docs/images/cyberpunk.png) | ![Mangá skin](docs/images/manga.png) |
-| ![Game skin](docs/images/game.png) | ![Streaming skin](docs/images/streaming.png) |
+| ![Game skin](docs/images/game.png) | |
 
 The texts of the app are in Brazilian Portuguese.
 
 ## Features
 
-- Search by name, spelling mistakes included, or paste a link to a video or playlist.
+- Search songs, playlists and albums by name, spelling mistakes included.
 - Search only published songs, from YouTube Music, or all the videos.
 - Choose some songs of a playlist, or download all of them.
 - Results without Shorts and without clips of less than one minute, by relevance or by duration.
@@ -55,9 +55,9 @@ player yet.
 
 1. Choose the folder for the songs on the PC, connect the player and press its button, for example
    `Usar M2`. On Linux, open the player once in the file manager first.
-2. Type the name of a song, or paste a link. A link to a playlist shows its songs, and `Baixar todas`
-   downloads all of them.
-   The button `YT Music` changes the search to `YouTube`, which also has covers of fans.
+2. Type the name of a song and press `Buscar`. The tabs choose where to search: `YT Music` has only
+   published songs, `YouTube` has everything, also covers of fans, and `Playlists` has playlists and
+   albums. `Abrir` shows the songs of a playlist, and `Baixar todas` downloads the new ones.
 3. Click a song to see how it will look on the player. The wheel of the drawing plays it and changes
    to the next one, and the blue bar jumps to another point. A song that is not downloaded takes
    about 10 seconds to start.
@@ -65,8 +65,8 @@ player yet.
    while the queue continues: the corner with the state of the player shows its progress.
 5. Wait for `PODE EJETAR`, press `Ejetar`, and take the cable out when the app says so.
 
-`Baixar playlist` downloads at once the new songs of the playlist chosen in `Opções`. The playlist must be
-public or unlisted. While the app works, this button is `Parar`. `Ctrl+T` or the `Skins` button changes the look at any time.
+While the app downloads, `Parar` ends the queue after the current song. `Ctrl+T` or the `Skins` button
+changes the look at any time.
 
 ## Settings
 
@@ -78,9 +78,8 @@ The app keeps `settings.json` in `~/.config/m4a-music-sync` on Linux and in
 | `music_folder` | `~/Music` | where the songs are saved on the PC, as `Artist/Album/Artist - Title.m4a` |
 | `player_folder` | empty | songs folder on the player, for example `E:/Music` |
 | `player_label` | `null` | label of the player's drive on Windows, where the letter can change. The app fills it when you choose the folder |
-| `playlist` | empty | the saved playlist |
 | `existing_folders` | empty | more folders with songs to skip, with the same `Artist/Album` layout. When you change `music_folder`, the app adds the old one here |
-| `skin` | `cyberpunk` | look of the window: `cyberpunk`, `manga`, `game` or `streaming` |
+| `skin` | `cyberpunk` | look of the window: `cyberpunk`, `manga` or `game` |
 | `browser` | empty | browser whose YouTube login is used, for example `firefox` |
 
 ## Ideas
