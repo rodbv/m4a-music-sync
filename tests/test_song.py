@@ -1,4 +1,6 @@
-from m4a_music_sync.song import Song, from_youtube, improve_with_deezer
+from concurrent.futures import ThreadPoolExecutor
+
+from m4a_music_sync.song import Song, find_names, from_youtube, improve_with_deezer
 
 
 def test_topic_channel_is_the_artist():
@@ -53,3 +55,25 @@ def test_video_called_title_then_artist_is_corrected_with_deezer():
 def test_title_and_artist_are_not_swapped_when_the_duration_is_different():
     song = Song("Bloody Stream", "Coda", "Bloody Stream", 262)
     assert improve_with_deezer(song, fake_deezer(90)) == song
+
+
+def test_search_for_the_right_names_ignores_the_words_in_brackets():
+    hit = {
+        "id": 1,
+        "title": "Tom Sawyer",
+        "artist": {"name": "Rush"},
+        "album": {"title": "Moving Pictures", "cover_xl": "https://x/xl.jpg"},
+        "duration": 276,
+    }
+    asked = []
+
+    def deezer(path, **params):
+        if path != "search":
+            return {"track_position": 1}
+        asked.append(params["q"])
+        return {"data": [hit] if "AMV" not in params["q"] else []}
+
+    found = find_names("rush tom sawer (HD) [AMV]", ThreadPoolExecutor, deezer)
+    assert asked == ["rush tom sawer [AMV]", "rush tom sawer  "]
+    song = Song("Rush", "Tom Sawyer", "Moving Pictures", 276, "https://x/xl.jpg", 1)
+    assert found == [(song, b"")]

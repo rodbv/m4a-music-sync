@@ -14,10 +14,13 @@ from m4a_music_sync.playlists import song_id
 from m4a_music_sync.session import Session
 from m4a_music_sync.settings import BrokenSettings, Settings, settings_file, settings_folder
 from m4a_music_sync.single import ALREADY_OPEN, lock
+from m4a_music_sync.song import Song
 from m4a_music_sync.states import SoundState
+from m4a_music_sync.tagging import read_names, read_song
 from m4a_music_sync.updates import start_installer
 from m4a_music_sync.window.controller import Controller
 from m4a_music_sync.window.covers import Covers
+from m4a_music_sync.window.editor import Editor
 from m4a_music_sync.window.options import Options
 from m4a_music_sync.window.skins import SKINS
 from m4a_music_sync.window.sound import Sound
@@ -58,6 +61,7 @@ class Window(QStackedWidget):
             skin.change_order.connect(self.change_order)
             skin.choose_playlist.connect(self.show_playlists)
             skin.add_to_playlist.connect(self.show_playlists_of)
+            skin.edit.connect(self.edit_song)
             skin.choose_skin.connect(self.show_skin_menu)
             skin.open_options.connect(lambda: self.open_options())
         self.use_skin(settings.skin if settings.skin in SKINS else next(iter(SKINS)))
@@ -126,8 +130,14 @@ class Window(QStackedWidget):
             action.setCheckable(True)
             action.setChecked(name == self.view.playlist)
             action.setData(name)
+        delete, current = None, self.view.playlist
+        if current:
+            menu.addSeparator()
+            delete = menu.addAction(f"Apagar {current}...".replace("&", "&&"))
         chosen = menu.exec(button.mapToGlobal(QPoint(0, button.height())))
-        if chosen and chosen.data() in ("", *self.view.playlists):
+        if chosen and chosen is delete:
+            self.delete_playlist(current, f"Apagar a playlist {current}?")
+        elif chosen and chosen.data() in ("", *self.view.playlists):
             self.view.open_player_playlist(chosen.data())
             self.currentWidget().scroll.verticalScrollBar().setValue(0)
             self.currentWidget().refresh()
@@ -148,7 +158,46 @@ class Window(QStackedWidget):
         name = self.ask_playlist_name() if chosen is new else chosen.data()
         if name:
             self.controller.change_playlist(name, track)
+            if self.view.playlists.get(name) == []:
+                self.delete_playlist(name, f"{name} ficou vazia. Apagar a playlist?")
             self.currentWidget().refresh()
+
+    def delete_playlist(self, name, question):
+        if self.ask(question, "As músicas continuam no player.", "Apagar"):
+            self.controller.delete_playlist(name)
+            self.currentWidget().refresh()
+
+    def ask(self, question, detail, yes):
+        box = QMessageBox(QMessageBox.Icon.Question, "m4a-music-sync", question, parent=self)
+        box.setInformativeText(detail)
+        confirm = box.addButton(yes, QMessageBox.ButtonRole.AcceptRole)
+        box.setDefaultButton(box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole))
+        box.exec()
+        return box.clickedButton() is confirm
+
+    def edit_song(self, track):
+        if self.view.running:
+            self.show_notice("Espere as músicas da fila terminarem para corrigir")
+            return
+        if not track.file.lower().endswith(".m4a"):
+            self.show_notice("Só dá para corrigir músicas .m4a")
+            return
+        title, artist, album = read_names(track.file)
+        song = Song(artist or track.artist, title or track.title, album or artist or track.artist)
+        editor = Editor(song, self.cover_of(track), self)
+        if editor.exec():
+            # Windows does not move an open file.
+            self.sound.release_player()
+            self.covers.reader.release()
+            self.covers.forget(track.file)
+            self.controller.edit(track, editor.song)
+
+    @staticmethod
+    def cover_of(track):
+        try:
+            return read_song(track.file)[0]
+        except OSError:
+            return b""
 
     def ask_playlist_name(self):
         """A free name, as the file of the playlist can have it. Empty after a cancel."""

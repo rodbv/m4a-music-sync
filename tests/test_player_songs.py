@@ -5,15 +5,20 @@ import subprocess
 import time
 import wave
 
+import mutagen
 import pytest
 from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QImage
 from PySide6.QtMultimedia import QMediaPlayer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMenu
 from window_tools import NEXT, PLAY, SONG, fake_download, press, run, unplug, wait
 
+from m4a_music_sync.playlists import song_id
+from m4a_music_sync.song import Song
 from m4a_music_sync.states import SearchIn, SoundState
-from m4a_music_sync.tagging import read_song
+from m4a_music_sync.tagging import read_names, read_song
+from m4a_music_sync.window.editor import Editor
 
 FILES = (
     "Rush/Moving Pictures/Rush - Limelight.m4a",
@@ -355,7 +360,7 @@ def test_failed_change_shows_again_what_the_player_has(full, monkeypatch):
     def fail(*_, **__):
         raise OSError("No space left on device")
 
-    monkeypatch.setattr("m4a_music_sync.window.workers.change_playlist", fail)
+    monkeypatch.setattr("m4a_music_sync.window.controller.change_playlist", fail)
     add(full, "Treino", "Sorry")
     settle(full)
     settle(full)
@@ -405,3 +410,153 @@ def test_name_of_a_new_playlist(full, monkeypatch, answer, name):
     full.view.playlists = {"Rock": []}
     monkeypatch.setattr("m4a_music_sync.window.app.QInputDialog.getText", lambda *_: answer)
     assert full.ask_playlist_name() == name
+
+
+class FakeMenu(QMenu):
+    """Choose the action with this text, without a real menu."""
+
+    choice = ""
+
+    def exec(self, _):
+        return next(action for action in self.actions() if action.text() == self.choice)
+
+
+@pytest.mark.parametrize("answer", [True, False])
+def test_last_song_out_of_a_playlist_asks_to_delete_it(full, tmp_path, monkeypatch, answer):
+    questions = []
+    monkeypatch.setattr("m4a_music_sync.window.app.QMenu", FakeMenu)
+    monkeypatch.setattr(FakeMenu, "choice", "Treino")
+    monkeypatch.setattr(full, "ask", lambda *texts: questions.append(texts[0]) or answer)
+    add(full, "Treino", "Sorry")
+    add(full, "Treino", "Limelight")
+    full.view.open_player_playlist("Treino")
+    first, second = full.view.shown
+    full.show_playlists_of(first, QPoint())
+    assert questions == []
+    full.show_playlists_of(second, QPoint())
+    settle(full)
+    assert questions == ["Treino ficou vazia. Apagar a playlist?"]
+    assert (tmp_path / "player" / "Treino.m3u").exists() is not answer
+    assert full.view.playlist == ("" if answer else "Treino")
+
+
+def test_open_playlist_can_be_deleted_and_its_songs_stay(full, tmp_path, monkeypatch):
+    monkeypatch.setattr("m4a_music_sync.window.app.QMenu", FakeMenu)
+    monkeypatch.setattr(FakeMenu, "choice", "Apagar Treino...")
+    monkeypatch.setattr(full, "ask", lambda *_: True)
+    add(full, "Treino", "Sorry")
+    full.view.open_player_playlist("Treino")
+    full.show_playlists(full.currentWidget().playlist)
+    settle(full)
+    assert (full.view.playlists, len(full.view.shown)) == ({}, 5)
+    assert not (tmp_path / "player" / "Treino.m3u").exists()
+    assert b"Sorry" in (tmp_path / "playlist-backups" / "Treino (apagada).m3u").read_bytes()
+
+
+def real_song(file):
+    """An m4a with tags, a genre and a red cover."""
+    file.parent.mkdir(parents=True, exist_ok=True)
+    cover = file.with_suffix(".jpg")
+    ffmpeg = "ffmpeg -y -loglevel error -f lavfi -i".split()
+    subprocess.run([*ffmpeg, *"color=red:s=64x64 -frames:v 1".split(), str(cover)], check=True)
+    picture = "-map 0 -map 1 -c:v copy -disposition:v attached_pic".split()
+    tags = "-metadata title=Sory -metadata artist=Beyonce -metadata album=L -metadata genre=Pop"
+    subprocess.run(
+        [*ffmpeg, "sine=d=2", "-i", str(cover), *picture, *tags.split(), str(file)], check=True
+    )
+    cover.unlink()
+
+
+needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+FIXED = Song("Beyoncé", "Sorry", "Lemonade")
+
+
+@pytest.fixture
+def wrong(full, tmp_path):
+    """A song with wrong names on the player, on the PC and in a playlist."""
+    path = "Beyonce/L/Beyonce - Sory.m4a"
+    for place in ("player", "pc"):
+        real_song(tmp_path / place / path)
+    (tmp_path / "player" / FILES[2]).unlink()
+    full.controller.list_songs()
+    settle(full)
+    add(full, "Treino", "Sory")
+    settle(full)
+    return next(track for track in full.view.shown if track.title == "Sory")
+
+
+@needs_ffmpeg
+def test_corrected_song_moves_on_the_player_on_the_pc_and_in_the_playlists(full, wrong, tmp_path):
+    old = (tmp_path / "player" / wrong.path).read_bytes()
+    full.controller.edit(wrong, FIXED)
+    assert full.view.player[:2] == ("NÃO DESCONECTE", "Salvando a música no player")
+    settle(full)
+    settle(full)
+    for place in ("player", "pc"):
+        file = tmp_path / place / FIXED.path
+        assert read_names(file) == ("Sorry", "Beyoncé", "Lemonade")
+        assert mutagen.File(file).tags["\xa9gen"] == ["Pop"]
+        cover, duration = read_song(file)
+        assert (cover[:2], duration) == (b"\xff\xd8", 2)
+        assert not (tmp_path / place / "Beyonce").exists()
+    assert (tmp_path / "song-backups" / wrong.path).read_bytes() == old
+    assert (full.view.selected.title, full.view.notice) == ("Sorry", "Música corrigida")
+    assert full.view.playlists == {"Treino": [song_id(FIXED.path)]}
+    assert "EXTINF:-1,Sorry" in (tmp_path / "player" / "Treino.m3u").read_text("utf-8")
+    assert (full.view.running, full.view.copying) == (False, False)
+
+
+@needs_ffmpeg
+def test_names_of_another_song_are_refused(full, wrong, tmp_path):
+    taken = Song("Rush", "Limelight", "Moving Pictures")
+    full.controller.edit(wrong, taken)
+    settle(full)
+    assert full.view.notice == "Você já tem Rush - Limelight no player"
+    assert (tmp_path / "player" / wrong.path).exists()
+    assert (tmp_path / "player" / taken.path).read_text() == "audio"
+    assert full.view.player[0] == "PLAYER CONECTADO"
+
+
+@needs_ffmpeg
+def test_new_cover_with_the_same_names_replaces_the_picture(full, wrong, tmp_path):
+    picture = tmp_path / "blue.png"
+    command = "ffmpeg -loglevel error -f lavfi -i color=blue:s=80x60 -frames:v 1".split()
+    subprocess.run([*command, str(picture)], check=True)
+    before = read_song(wrong.file)[0]
+    song = Song("Beyonce", "Sory", "L", cover_url=picture.as_uri())
+    full.controller.edit(wrong, song)
+    settle(full)
+    after = read_song(tmp_path / "player" / wrong.path)[0]
+    assert after != before
+    assert QImage.fromData(after).pixelColor(9, 9).blue() > 200
+
+
+@needs_ffmpeg
+def test_change_of_capital_letters_only_keeps_the_song(full, wrong, tmp_path):
+    full.controller.edit(wrong, Song("BEYONCE", "Sory", "L"))
+    settle(full)
+    settle(full)
+    files = [f for f in (tmp_path / "player").rglob("*.m4a") if "sory" in f.name.lower()]
+    assert len(files) == 1
+    assert read_names(files[0])[1] == "BEYONCE"
+
+
+def test_editor_fills_the_fields_with_the_chosen_song(app, monkeypatch):
+    hit = Song("Beyoncé", "Sorry", "Lemonade", 232, "https://example/cover", 4)
+    monkeypatch.setattr("m4a_music_sync.window.editor.find_names", lambda *_: [(hit, b"")])
+    editor = Editor(Song("Beyonce", "Sory", "L"), b"")
+    editor.search.click()
+    editor.finder.wait()
+    QApplication.processEvents()
+    editor.use(editor.results.item(0))
+    editor.album.setText("")
+    editor.accept()
+    assert editor.song == Song("Beyoncé", "Sorry", "Beyoncé", 232, "https://example/cover", 4)
+
+
+def test_editor_needs_a_title_and_an_artist(app):
+    editor = Editor(Song("Beyonce", "Sory", "L"), b"")
+    editor.title.setText(" ")
+    editor.accept()
+    assert editor.result() == 0
+    assert editor.problem.text() == "A música precisa de nome e artista"

@@ -86,6 +86,18 @@ PLACES = {
 SONG_HEIGHT = 58
 
 
+def paint_pencil(p, center, color):
+    p.save()
+    p.translate(center)
+    p.rotate(45)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(color))
+    p.drawRect(QRectF(-2.5, -8, 5, 3))
+    p.drawRect(QRectF(-2.5, -4, 5, 8))
+    p.drawPolygon(polygon((-2.5, 5), (2.5, 5), (0, 9)))
+    p.restore()
+
+
 class SongList(QWidget):
     """Draws only the visible songs, so a long playlist is not slow."""
 
@@ -101,6 +113,9 @@ class SongList(QWidget):
     def area(self, index):
         return QRectF(0, index * SONG_HEIGHT, self.width(), SONG_HEIGHT)
 
+    def edit_button_at(self, index, point):
+        return self.skin.edit_button(self.area(index)).contains(point)
+
     def add_button_at(self, index, point):
         return self.skin.add_button(self.area(index)).contains(point)
 
@@ -114,6 +129,8 @@ class SongList(QWidget):
             self.skin.open_playlist.emit(track.video_id)
         elif track.state == State.FOUND and on_button:
             self.skin.download.emit(track.video_id)
+        elif track.state == State.STORED and self.edit_button_at(index, event.position()):
+            self.skin.edit.emit(track)
         elif track.state == State.STORED and self.add_button_at(index, event.position()):
             self.skin.add_to_playlist.emit(track, event.globalPosition().toPoint())
         elif track.state == State.STORED and on_button:
@@ -159,6 +176,7 @@ class Skin(QWidget):
     play_song = Signal(object)
     change_order = Signal()
     choose_playlist = Signal(QWidget)
+    edit = Signal(object)
     add_to_playlist = Signal(object, QPoint)  # The place is for the menu.
     download_all = Signal()
     switch_search = Signal(str)
@@ -229,7 +247,7 @@ class Skin(QWidget):
         self.scroll.setObjectName("songs")
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.scroll.setWidget(self.songs)
-        self.followed = self.followed_sound = None
+        self.followed = self.followed_sound = self.followed_selected = None
         self.setStyleSheet(
             self.style_sheet()
             + f"""
@@ -312,8 +330,19 @@ class Skin(QWidget):
                 area = self.songs.area(self.view.shown.index(current)).center()
                 self.scroll.ensureVisible(int(area.x()), int(area.y()), 0, 120)
         self.follow_sound()
+        self.follow_selected()
         self.update()
         self.songs.update()
+
+    def follow_selected(self):
+        """A corrected song can move to another part of the list."""
+        selected = self.view.selected
+        if selected is not self.followed_selected:
+            self.followed_selected = selected
+            place = next((n for n, track in enumerate(self.view.shown) if track is selected), None)
+            if place is not None:
+                middle = self.songs.area(place).center().toPoint()
+                self.scroll.ensureVisible(middle.x(), middle.y(), 0, 60)
 
     def follow_sound(self):
         """Move the list to the next song, unless the user looks at another part of the list."""
@@ -413,6 +442,11 @@ class Skin(QWidget):
         """The part of a song of the player that puts it in a playlist."""
         return Skin.download_button(area).adjusted(-36, 0, -124, 0)
 
+    @staticmethod
+    def edit_button(area):
+        """The part of a song of the player that corrects its names."""
+        return Skin.add_button(area).translated(-36, 0)
+
     def paint_song(self, p, index, track, area):
         box = area.adjusted(1, 2, -1, -4)
         self.paint_row(p, box, track)
@@ -424,7 +458,7 @@ class Skin(QWidget):
         )
         left, right = box.x() + 104, tag.x() - 62
         if track.state == State.STORED:
-            right -= 36
+            right -= 72
         color = self.faded_color if track.faded else self.title_color
         title = QRectF(left, box.y() + 4, right - left, 24)
         text_in(p, title, LEFT, self.case(track.title), self.title_font, color)
@@ -441,6 +475,9 @@ class Skin(QWidget):
             add = self.add_button(area)
             self.paint_tag(p, add, back)
             text_in(p, add, CENTER, "+", self.title_font, front)
+            pencil = self.edit_button(area)
+            self.paint_tag(p, pencil, back)
+            paint_pencil(p, pencil.center(), front)
         text_in(p, tag, CENTER, self.view.label(track).upper(), self.label_font, front)
 
     # Each skin writes the methods below.

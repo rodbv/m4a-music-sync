@@ -5,8 +5,10 @@ from collections import Counter, deque
 from PySide6.QtCore import QObject, QTimer
 
 from m4a_music_sync.drives import Mounter, free_space
+from m4a_music_sync.playlists import change_playlist, delete_playlist
 from m4a_music_sync.states import SearchIn, Stage, State
 from m4a_music_sync.window.workers import (
+    EditWorker,
     EjectWorker,
     ListWorker,
     PlaylistWorker,
@@ -98,10 +100,35 @@ class Controller(QObject):
         if not player or self.view.ejecting or track not in (self.view.player_songs or ()):
             return
         name, inside = self.view.change_playlist(name, track)
-        self.changes.append((player, name, track.path, track.title, inside))
+        self.changes.append((change_playlist, player, name, track.path, track.title, inside))
         action = "entrou em" if inside else "saiu de"
         self.view.notice = f"{track.title} {action} {name}"
         self.write_playlists()
+
+    def edit(self, track, song):
+        """Correct the names and the cover of a song of the player."""
+        player = self.session.player()
+        if player and not self.view.running and not self.writer:
+            self.set_problem("")
+            self.view.notice = f"Salvando {song.title}..."
+            self.view.copying = self.view.saving = True
+            worker = EditWorker(self.session, player, track.path, song)
+            worker.saved.connect(self.on_saved)
+            self.edited_file = track.file
+            self.run(worker)
+
+    def on_saved(self, path):
+        self.view.notice = "Música corrigida"
+        self.view.forget_song(self.edited_file)
+        self.view.wanted = path
+
+    def delete_playlist(self, name):
+        player = self.session.player()
+        if player and not self.view.ejecting and name in self.view.playlists:
+            self.view.delete_playlist(name)
+            self.changes.append((delete_playlist, player, name))
+            self.view.notice = f"Playlist {name} apagada. As músicas continuam no player"
+            self.write_playlists()
 
     def write_playlists(self):
         if self.changes and not self.writer:
@@ -355,6 +382,9 @@ class Controller(QObject):
         self.set_problem(message, from_copy)
 
     def on_finished(self):
+        if self.view.saving:
+            self.view.copying = self.view.saving = False
+            self.list_songs()
         self.view.running = self.view.ejecting = False
         self.view.settle(self.session.history, self.queue)
         if self.queue:

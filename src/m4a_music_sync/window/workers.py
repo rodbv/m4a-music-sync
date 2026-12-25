@@ -6,8 +6,9 @@ import threading
 from PySide6.QtCore import QThread, Signal
 
 from m4a_music_sync.drives import EjectFailed, eject
+from m4a_music_sync.editing import SongExists
 from m4a_music_sync.library import list_songs
-from m4a_music_sync.playlists import change_playlist, read_playlists
+from m4a_music_sync.playlists import read_playlists
 from m4a_music_sync.youtube import DownloadFailed
 
 
@@ -83,7 +84,9 @@ class ListWorker(Worker):
 
 
 class PlaylistWorker(Worker):
-    """Write the changes of the playlists, one after the other."""
+    """Write the changes of the playlists, one after the other. Each one is a function and its
+    values.
+    """
 
     def __init__(self, session, changes):
         super().__init__(session)
@@ -91,7 +94,29 @@ class PlaylistWorker(Worker):
 
     def work(self):
         while self.changes:
-            change_playlist(*self.changes.popleft(), backups=self.session.playlist_backups)
+            change, *values = self.changes.popleft()
+            change(*values, backups=self.session.playlist_backups)
+
+
+class EditWorker(Worker):
+    """Correct a song. It must not stop in the middle."""
+
+    saved = Signal(str)  # The new path.
+
+    def __init__(self, session, player, path, song):
+        super().__init__(session)
+        self.player, self.path, self.edited = player, path, song
+
+    def work(self):
+        try:
+            self.session.edit_song(self.player, self.path, self.edited)
+        except SongExists:
+            self.error.emit(f"Você já tem {self.edited.name} no player")
+        else:
+            self.saved.emit(self.edited.path)
+
+    def stop(self):
+        return False
 
 
 class SyncWorker(Worker):

@@ -81,6 +81,7 @@ class ViewModel:
         self.player_filter = ""
         self.shuffle = False  # The order of the songs that play from the player.
         self.filtered_songs = []  # The songs of the player that have the words of the filter.
+        self.wanted = ""  # Path of the song that the list must show when it is ready.
         self._player_tracks = {}  # By file, also after the player leaves.
         self.songs_waiting = 0
         self.songs_copied = 0  # Since the start of the queue, or since the connection.
@@ -92,6 +93,7 @@ class ViewModel:
         self.search_in = SearchIn.SONGS
         self.is_playlist = False  # The results are the songs of a playlist.
         self.tracks = []
+        self.saving = False  # The app corrects a song of the player.
         self.start_run()
 
     def start_run(self):
@@ -189,6 +191,15 @@ class ViewModel:
             self.playlist = ""
         self.player_songs = sorted(songs, key=lambda song: (plain(song.artist), plain(song.title)))
         self.filter_player(self.player_filter)
+        if self.wanted:
+            path, self.wanted = song_id(self.wanted), ""
+            self.selected = next((song for song in songs if song_id(song.path) == path), None)
+
+    def forget_song(self, file):
+        """The next list reads the song again."""
+        track = self._player_tracks.pop(file, None)
+        if track and track is self.selected:
+            self.selected = None
 
     def forget_player_songs(self):
         self.player_songs, self.filtered_songs = None, []
@@ -230,6 +241,11 @@ class ViewModel:
             self.playlists[name] = [other for other in songs if other != song]
         self.filter_player(self.player_filter)
         return name, inside
+
+    def delete_playlist(self, name):
+        del self.playlists[name]
+        if self.playlist == name:
+            self.open_player_playlist("")
 
     @property
     def player_hint(self):
@@ -357,6 +373,8 @@ class ViewModel:
             waiting = self.queue_progress
         elif self.problem:
             waiting = self.problem
+        if self.saving:
+            return "NÃO DESCONECTE", "Salvando a música no player", "busy"
         if self.copying:
             return "NÃO DESCONECTE", waiting or "Copiando as músicas para o player", "busy"
         if not self.player_chosen:

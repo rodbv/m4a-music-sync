@@ -114,6 +114,32 @@ def improve_with_deezer(song, deezer=_deezer):
     )
 
 
+def find_names(words, pool, deezer=_deezer):
+    """The songs of Deezer for these words, each one with the bytes of a small cover."""
+    # The names that need a correction often have words such as (HD) or [AMV].
+    for query in dict.fromkeys((NOISE.sub("", words), re.sub(r"[(\[【].*?[)\]】]", "", words))):
+        if hits := deezer("search", q=query, limit=6).get("data", []):
+            break
+
+    def read(hit):
+        song = Song(
+            artist=hit["artist"]["name"],
+            title=hit["title"],
+            album=hit["album"]["title"],
+            duration=hit["duration"],
+            cover_url=hit["album"].get("cover_xl") or "",
+            track=deezer(f"track/{hit['id']}").get("track_position") or 0,
+        )
+        try:
+            with urllib.request.urlopen(hit["album"]["cover_medium"], timeout=10) as response:
+                return song, response.read()
+        except (OSError, ValueError, KeyError):
+            return song, b""
+
+    with pool(max_workers=6) as workers:
+        return list(workers.map(read, hits))
+
+
 def with_clean_names(song):
     # An artist name in capitals is usually the real spelling (REM, YOASOBI).
     artist = song.artist if song.artist.isupper() else title_case(song.artist)

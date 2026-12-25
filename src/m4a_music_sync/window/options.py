@@ -20,6 +20,18 @@ NO_DRIVE = """Conecte o player no USB para ele aparecer aqui.
 No Linux, abra o player uma vez no gerenciador de arquivos.
 Você também pode fazer isso depois, em Opções."""
 
+STYLE = """
+    QDialog { background: #14141d } QLabel { color: white; font: 600 14px "Fira Sans" }
+    QLineEdit { background: #232336; color: white; border: 1px solid #3a3a52;
+                padding: 8px; font: 14px "Fira Sans" }
+    QPushButton { background: #2e2e44; color: white; border: none; padding: 9px 16px;
+                  font: 600 14px "Fira Sans" }
+    QPushButton:hover { background: #46466a }
+    QListWidget { background: #232336; color: white; border: 1px solid #3a3a52;
+                  font: 14px "Fira Sans" }
+    QListWidget::item:hover, QListWidget::item:selected { background: #46466a; color: white }
+"""
+
 
 class Options(QDialog):
     def __init__(self, settings, parent=None, first_run=False):
@@ -27,14 +39,7 @@ class Options(QDialog):
         self.settings = settings
         self.setWindowTitle("Opções")
         self.setMinimumWidth(560)
-        self.setStyleSheet("""
-            QDialog { background: #14141d } QLabel { color: white; font: 600 14px "Fira Sans" }
-            QLineEdit { background: #232336; color: white; border: 1px solid #3a3a52;
-                        padding: 8px; font: 14px "Fira Sans" }
-            QPushButton { background: #2e2e44; color: white; border: none; padding: 9px 16px;
-                          font: 600 14px "Fira Sans" }
-            QPushButton:hover { background: #46466a }
-        """)
+        self.setStyleSheet(STYLE)
         self.layout_ = QVBoxLayout(self)
         self.layout_.setSpacing(8)
         self.music = self.add_folder("Pasta das músicas no PC", str(settings.music_path))

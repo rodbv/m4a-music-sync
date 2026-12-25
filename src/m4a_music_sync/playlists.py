@@ -27,8 +27,7 @@ def read_playlists(songs_folder):
     """The ids of the songs of each playlist, by the name of the playlist."""
     return {
         file.stem: [song for line in _lines(file) if (song := _song_of(line, songs_folder))]
-        for file in sorted(drive_folder(songs_folder).iterdir())
-        if file.suffix.lower() == ".m3u" and file.name[0] != "."
+        for file in _files(songs_folder)
     }
 
 
@@ -51,6 +50,40 @@ def change_playlist(songs_folder, name, path, title, inside, backups):
         entry = (Path(songs_folder) / path).relative_to(folder)
         kept += [f"#EXTINF:-1,{title}{NEW_LINE}", "\\".join(entry.parts) + NEW_LINE]
     _write(file, "".join(kept))
+
+
+def delete_playlist(songs_folder, name, backups):
+    """Delete a playlist, not its songs. `backups` receives it as it was now."""
+    file = drive_folder(songs_folder) / f"{name}.m3u"
+    if file.exists():
+        Path(backups).mkdir(parents=True, exist_ok=True)
+        _write(Path(backups) / f"{name} (apagada).m3u", _decoded(file.read_bytes()))
+        file.unlink()
+
+
+def rename_in_playlists(songs_folder, old, new, title, backups):
+    """Follow a song to its new path, in every playlist."""
+    folder = drive_folder(songs_folder)
+    entry = "\\".join((Path(songs_folder) / new).relative_to(folder).parts)
+    for file in _files(songs_folder):
+        lines, changed = _lines(file), False
+        for number, line in enumerate(lines):
+            if _song_of(line, songs_folder) == song_id(old):
+                changed = True
+                lines[number] = entry + NEW_LINE
+                if number and lines[number - 1].startswith("#EXTINF"):
+                    lines[number - 1] = f"#EXTINF:-1,{title}{NEW_LINE}"
+        if changed:
+            _keep(file, backups)
+            _write(file, "".join(lines))
+
+
+def _files(songs_folder):
+    return [
+        file
+        for file in sorted(drive_folder(songs_folder).iterdir())
+        if file.suffix.lower() == ".m3u" and file.name[0] != "."
+    ]
 
 
 def _lines(file):
