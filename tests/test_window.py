@@ -530,6 +530,7 @@ def test_song_saved_before_an_error_is_copied_to_a_player_that_had_a_copy(window
     for _ in range(2):
         wait(window)
     assert (tmp_path / "player" / other).exists()
+    assert "disk problem" in window.view.notice
 
 
 def test_result_in_the_history_plays_the_file_with_the_name_of_the_history(window, media, tmp_path):

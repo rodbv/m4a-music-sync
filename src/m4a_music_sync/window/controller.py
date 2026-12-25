@@ -115,7 +115,8 @@ class Controller(QObject):
         if link:
             self.view.start_run(keep_songs)
             self.served_player = None
-        self.run(Worker(self.session, link), PREPARING if link else "")
+        # A copy that follows a stopped download keeps the message of the error.
+        self.run(Worker(self.session, link), PREPARING if link else self.view.notice)
 
     def add(self, video_id):
         """Download a search result now, or after the songs that the user chose before."""
