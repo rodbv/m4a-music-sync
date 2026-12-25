@@ -63,6 +63,7 @@ class ViewModel:
         self.player_connected = False
         self.ejecting = False
         self.free_space = ""
+        self.song_count = None  # Of the connected player, None until the count ends.
         self.songs_waiting = 0
         self.problem = ""  # Why the last work stopped. A search does not remove it.
         self.sound = SoundState.STOPPED
@@ -215,6 +216,13 @@ class ViewModel:
         if mood != "idle":
             return title, mood
         return ("CONECTADO", "ok") if self.player_connected else ("DESCONECTADO", "off")
+
+    @property
+    def storage(self):
+        """The songs and the free space of the connected player, one per line."""
+        songs = "música" if self.song_count == 1 else "músicas"
+        count = "" if self.song_count is None else f"{self.song_count} {songs}"
+        return [line for line in (count, self.free_space) if line]
 
     @property
     def queue_progress(self):

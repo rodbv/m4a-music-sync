@@ -7,7 +7,13 @@ from PySide6.QtCore import QObject, QTimer
 from m4a_music_sync.drives import free_space
 from m4a_music_sync.links import video_id_in, video_link
 from m4a_music_sync.states import Stage, State
-from m4a_music_sync.window.workers import EjectWorker, PlaylistWorker, SearchWorker, SyncWorker
+from m4a_music_sync.window.workers import (
+    CountWorker,
+    EjectWorker,
+    PlaylistWorker,
+    SearchWorker,
+    SyncWorker,
+)
 
 PREPARING = "Preparando..."
 BLOCKED = "O YouTube bloqueou por enquanto. Tente mais tarde"
@@ -17,7 +23,7 @@ class Controller(QObject):
     def __init__(self, session, view, parent=None):
         super().__init__(parent)
         self.session, self.view = session, view
-        self.worker = self.search_worker = None
+        self.worker = self.search_worker = self.counter = None
         self.closed = False
         self.copy_failed = False
         self.totals = Counter()  # Of all the songs since the user started the queue.
@@ -31,19 +37,34 @@ class Controller(QObject):
         """Copy the waiting songs as soon as the user connects the player."""
         if self.view.copying or self.closed:
             return
+        was_connected = self.view.player_connected
         player = self.session.player()
         self.view.player_chosen = bool(self.session.settings.player_folder)
         self.view.player_connected = bool(player)
         self.view.songs_waiting = len(self.session.to_copy.items)
         if not player:
             self.view.copied, self.view.free_space = False, ""
+            self.view.song_count = None
             self.served_player = None
             return
         self.view.free_space = free_space(player)
+        if not was_connected:
+            self.count_songs()
         # A failed copy waits for a new connection, so it does not repeat every two seconds.
         waiting = self.session.to_copy.items and player != self.served_player
         if waiting and not self.view.running:
             self.start()
+
+    def count_songs(self):
+        player = self.session.player()
+        if player and not (self.counter and self.counter.isRunning()):
+            self.counter = CountWorker(self.session, player)
+            self.counter.counted.connect(self.on_counted)
+            self.counter.start()
+
+    def on_counted(self, count):
+        if self.view.player_connected:
+            self.view.song_count = count
 
     def search(self, words):
         """Show the songs that YouTube finds. The downloads and the copy continue."""
@@ -132,6 +153,8 @@ class Controller(QObject):
     def eject(self):
         player = self.session.player()
         if player and not self.view.running:
+            if self.counter:
+                self.counter.wait()  # The system refuses to eject a drive in use.
             self.view.ejecting = True
             worker = EjectWorker(self.session, player)
             worker.ejected.connect(self.on_ejected)
@@ -166,7 +189,7 @@ class Controller(QObject):
         return True
 
     def wait(self):
-        for worker in (self.worker, self.search_worker):
+        for worker in (self.worker, self.search_worker, self.counter):
             if worker:
                 worker.wait()
 
@@ -183,6 +206,7 @@ class Controller(QObject):
 
     def on_copy_finished(self):
         self.view.finish_copy()
+        self.count_songs()
         if self.copy_failed:
             # The copy worked now. The problem of a download must stay visible.
             if self.view.notice == self.view.problem:

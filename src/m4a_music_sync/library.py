@@ -4,6 +4,8 @@ from pathlib import Path
 
 from m4a_music_sync.naming import names_in, song_keys
 
+AUDIO = {".m4a", ".mp3", ".flac", ".wav", ".ogg", ".opus", ".aac", ".wma", ".ape"}
+
 
 def keys_of(path):
     return song_keys(*names_in(path))
@@ -11,6 +13,13 @@ def keys_of(path):
 
 def song_files(folder):
     return Path(folder).glob("*/*/*.m4a")
+
+
+def count_songs(folder):
+    """All the songs, also the ones that another program copied."""
+    files = Path(folder).rglob("*")
+    # macOS leaves a hidden file with the same extension next to each song.
+    return sum(file.suffix.lower() in AUDIO and file.name[0] != "." for file in files)
 
 
 def songs_in(folder):

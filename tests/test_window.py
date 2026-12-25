@@ -261,3 +261,20 @@ def test_free_space_changes_after_a_copy_and_disappears_without_the_player(
     (tmp_path / "player").rename(tmp_path / "away")
     window.controller.look_for_player()
     assert window.view.free_space == ""
+
+
+def test_song_count_includes_other_formats_and_grows_after_a_copy(window, tmp_path):
+    folder = tmp_path / "player" / "Rush"
+    folder.mkdir()
+    for name in ("Limelight.mp3", "YYZ.M4A", "._YYZ.m4a", "cover.jpg"):
+        (folder / name).write_text("x")
+    window.controller.count_songs()
+    wait(window)
+    assert window.view.storage[0] == "2 músicas"
+    fake_download(window, tmp_path)
+    run(window)
+    wait(window)
+    assert window.view.storage[0] == "3 músicas"
+    (tmp_path / "player").rename(tmp_path / "away")
+    window.controller.look_for_player()
+    assert window.view.storage == []
