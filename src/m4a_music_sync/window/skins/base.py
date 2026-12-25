@@ -139,7 +139,8 @@ class Skin(QWidget):
     status_font = font(32, Black, True)
     scroll_color = "#555566"
     message_color = "white"
-    detail_color = "#a9a9bd"
+    title_color, faded_color, detail_color = "white", "#8a8a9c", "#a9a9bd"
+    version_color = "rgba(255, 255, 255, 100)"
     capitals = False  # Of the text on the buttons.
 
     search = Signal(str)
@@ -212,7 +213,7 @@ class Skin(QWidget):
             self.style_sheet()
             + f"""
             QLabel {{ color: {self.message_color}; font: 700 15px "Fira Sans" }}
-            #version {{ color: rgba(255, 255, 255, 100); font: 500 11px "Fira Sans" }}
+            #version {{ color: {self.version_color}; font: 500 11px "Fira Sans" }}
             #songs, #songs > QWidget, #songs > QWidget > QWidget {{
                 background: transparent; border: none }}
             QScrollBar:vertical {{ background: transparent; width: 10px }}
@@ -348,7 +349,7 @@ class Skin(QWidget):
             int(box.x() + 50), int(middle - 21), self.covers.get(track, 42, 0, track.faded)
         )
         left, right = box.x() + 104, tag.x() - 62
-        color = "#8a8a9c" if track.faded else "white"
+        color = self.faded_color if track.faded else self.title_color
         title = QRectF(left, box.y() + 4, right - left, 24)
         text_in(p, title, LEFT, self.case(track.title), self.title_font, color)
         detail = QRectF(left, box.y() + 27, right - left, 20)
