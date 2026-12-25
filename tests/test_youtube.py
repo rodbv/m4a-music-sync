@@ -20,6 +20,7 @@ def test_search_leaves_out_shorts_clips_and_live_streams(youtube):
         video("clip", 59),
         video("marked", 90, "Great Days on piano #Shorts"),
         video("live", None),
+        video("short", 120) | {"url": "https://www.youtube.com/shorts/short"},
         video("opening", 82),
         video("song", 250),
     ]

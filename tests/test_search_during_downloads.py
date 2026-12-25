@@ -5,6 +5,7 @@ import threading
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 from window_tools import LINK, SONG, wait, wait_for_search
 
 from m4a_music_sync.song import Song
@@ -136,6 +137,54 @@ def test_video_link_during_a_download_waits_in_the_queue(busy):
     busy.start(LINK)
     assert states(busy)["uz9NT98_ulk"] == "waiting"
     assert busy.controller.queue == ["def", "uz9NT98_ulk"]
+
+
+def test_copy_error_stays_visible_after_a_search(window):
+    def copy(player, report):
+        raise OSError("No space left on device")
+
+    session = window.controller.session
+    session.download = lambda link, **_: Result()
+    session.copy = copy
+    session.search = lambda words: [("new", "Tom Sawyer live", OTHER)]
+    window.start(LINK)
+    wait(window)
+    window.start("tom sawyer")
+    wait_for_search(window)
+    assert "No space" in window.view.player[1]
+    session.copy = lambda player, report: None
+    window.start(LINK)
+    wait(window)
+    assert not window.view.problem
+
+
+def test_song_that_failed_stays_in_the_list_and_can_be_tried_again(busy):
+    download = busy.controller.session.download
+
+    def fail_first(link, on_song, **events):
+        if link.endswith("abc"):
+            on_song("abc", SONG, "failed")
+            return Result(failed=[SONG.name])
+        return download(link, on_song, **events)
+
+    finish(busy)
+    busy.release.clear()
+    busy.controller.session.download = fail_first
+    for video_id in ("abc", "def"):
+        busy.view.update_song(video_id, SONG, "found")
+        busy.controller.add(video_id)
+    busy.controller.worker.wait()
+    for _ in range(3):
+        QApplication.processEvents()
+    busy.start("tom sawyer")
+    wait_for_search(busy)
+    assert states(busy)["abc"] == "failed"
+    busy.controller.session.search = lambda words: [("abc", "again", SONG)]
+    busy.start("great days")
+    wait_for_search(busy)
+    assert states(busy)["abc"] == "found"
+    finish(busy)
+    assert busy.view.notice == "Novas: 1 · Repetidas: 0 · Falhas: 1"
 
 
 def test_order_changes_the_results_and_leaves_the_queue_last(busy):

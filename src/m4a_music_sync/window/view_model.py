@@ -64,6 +64,7 @@ class ViewModel:
         self.ejecting = False
         self.free_space = ""
         self.songs_waiting = 0
+        self.problem = ""  # Why the last work stopped. A search does not remove it.
         self.sound = SoundState.STOPPED
         self.sound_track = None
         self.sound_position = 0.0  # Seconds.
@@ -86,7 +87,7 @@ class ViewModel:
     def start_search(self):
         """Remove the old results. The songs of a run that continues stay in the list."""
         if self.running:
-            self.keep_only({*AT_WORK, State.WAITING, State.READY})
+            self.keep_only({*AT_WORK, State.WAITING, State.READY, State.FAILED})
         else:
             self.start_run()
 
@@ -118,7 +119,8 @@ class ViewModel:
 
     def show_result(self, video_id, title, song):
         """The list shows the YouTube title, which tells the versions of a song apart."""
-        if video_id in self._by_video:
+        track = self._by_video.get(video_id)
+        if track and track.state != State.FAILED:
             return  # A song of the run that continues, which must keep its state.
         self.update_song(video_id, song, State.FOUND)
         self._by_video[video_id].title = title
@@ -228,6 +230,8 @@ class ViewModel:
         waiting = f"{self.songs_waiting} para copiar" if self.songs_waiting else ""
         if self.running and self.queue_progress:
             waiting = self.queue_progress
+        elif self.problem:
+            waiting = self.problem
         if self.copying:
             return "NÃO DESCONECTE", waiting or "Copiando as músicas para o player", "busy"
         if not self.player_chosen:

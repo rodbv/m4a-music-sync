@@ -26,7 +26,8 @@ class _Silent:
 def is_song(video):
     """False for a live stream, which has no duration, and for a clip or a Short."""
     title = (video.get("title") or "").lower()
-    return (video.get("duration") or 0) >= SHORTEST_SONG and "#short" not in title
+    is_short = "#short" in title or "/shorts/" in (video.get("url") or "")
+    return (video.get("duration") or 0) >= SHORTEST_SONG and not is_short
 
 
 class YouTube:

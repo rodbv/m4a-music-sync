@@ -1,6 +1,7 @@
 """Start the work that the user asks for and keep the view model current."""
 
 import shutil
+from collections import Counter
 
 from PySide6.QtCore import QObject, QTimer
 
@@ -9,6 +10,7 @@ from m4a_music_sync.states import Stage, State
 from m4a_music_sync.window.workers import EjectWorker, SearchWorker, SyncWorker
 
 PREPARING = "Preparando..."
+BLOCKED = "O YouTube bloqueou por enquanto. Tente mais tarde"
 
 
 class Controller(QObject):
@@ -17,7 +19,8 @@ class Controller(QObject):
         self.session, self.view = session, view
         self.worker = self.search_worker = None
         self.closed = False
-        self.copy_error = ""
+        self.copy_failed = False
+        self.totals = Counter()  # Of all the songs since the user started the queue.
         self.served_player = None  # The connected player that already had its copy.
         self.queue = []  # Ids of the results that the user clicked.
         self.watch = QTimer(self, interval=2000, timeout=self.look_for_player)
@@ -63,7 +66,7 @@ class Controller(QObject):
         """
         if not self.view.running:
             self.view.start_run()
-            self.view.notice = PREPARING
+            self.start_queue()
             self.start(link)
         elif video_id := video_id_in(link):
             self.add(video_id)
@@ -95,8 +98,12 @@ class Controller(QObject):
         self.view.update_song(video_id, None, State.WAITING)
         if not self.view.running:
             self.view.selected = None
-            self.view.notice = PREPARING
+            self.start_queue()
             self.start_next()
+
+    def start_queue(self):
+        self.view.notice, self.view.problem = PREPARING, ""
+        self.totals.clear()
 
     def start_next(self):
         self.view.start_next_song()
@@ -155,23 +162,29 @@ class Controller(QObject):
 
     def on_copy_finished(self):
         self.view.finish_copy()
-        if self.view.notice == self.copy_error:
-            self.view.notice = ""
+        if self.copy_failed:
+            # The copy worked now. The problem of a download must stay visible.
+            if self.view.notice == self.view.problem:
+                self.view.notice = ""
+            self.view.problem, self.copy_failed = "", False
 
     def on_copy_started(self):
         self.view.copying = True
         self.served_player = self.session.player()
 
     def on_summary(self, result):
+        self.totals.update(
+            new=len(result.new), repeated=len(result.repeated), failed=len(result.failed)
+        )
         if self.queue and not result.blocked:
             return  # The message of a search stays until the end of the queue.
-        new, repeated, failed = map(len, (result.new, result.repeated, result.failed))
+        new, repeated, failed = (self.totals[name] for name in ("new", "repeated", "failed"))
         self.view.notice = f"Novas: {new} · Repetidas: {repeated} · Falhas: {failed}"
         if not new + repeated + failed:
             self.view.notice = "Nenhuma música nova"
         if result.blocked:
             self.queue.clear()
-            self.view.notice = "O YouTube bloqueou por enquanto. Tente mais tarde"
+            self.view.notice = self.view.problem = BLOCKED
 
     def on_found(self, songs):
         self.view.show_results(songs)
@@ -190,9 +203,9 @@ class Controller(QObject):
         self.view.notice = "Pronto, pode tirar o cabo"
 
     def on_error(self, message):
-        self.copy_error = message if self.view.copying else ""
+        self.copy_failed = self.view.copying
         self.view.stop_copy()
-        self.view.notice = message
+        self.view.notice = self.view.problem = message
 
     def on_finished(self):
         self.view.running = self.view.ejecting = False
