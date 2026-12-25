@@ -16,14 +16,14 @@ class Covers(QObject):
         self.originals.clear()
         self.drawn.clear()
 
-    def get(self, track, size, radius=0, faded=False, tint=None):
+    def get(self, track, size, radius=0, faded=False):
         """A square picture of the song. A placeholder takes its place until it loads."""
         url = track.cover_url if track else ""
         original = self._original(url)
         name = url or (track.title if track else "")
-        key = (name, original is not None, size, radius, faded, tint)
+        key = (name, original is not None, size, radius, faded)
         if key not in self.drawn:
-            self.drawn[key] = self._draw(original, name, size, radius, faded, tint)
+            self.drawn[key] = self._draw(original, name, size, radius, faded)
         return self.drawn[key]
 
     def _original(self, url):
@@ -39,7 +39,7 @@ class Covers(QObject):
             self.originals[url] = picture
         reply.deleteLater()
 
-    def _draw(self, original, name, size, radius, faded, tint):
+    def _draw(self, original, name, size, radius, faded):
         result = QPixmap(size, size)
         result.fill(Qt.GlobalColor.transparent)
         p = QPainter(result)
@@ -63,8 +63,5 @@ class Covers(QObject):
             p.drawText(area, Qt.AlignmentFlag.AlignCenter, "♪")
         if faded:
             p.fillRect(area, QColor(10, 10, 16, 175))
-        if tint:
-            p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Multiply)
-            p.fillRect(area, QColor(tint))
         p.end()
         return result

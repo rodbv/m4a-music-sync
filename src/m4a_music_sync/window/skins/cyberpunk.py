@@ -1,4 +1,4 @@
-"""Yellow slabs, cut corners, glitches and warning stripes."""
+"""Yellow slabs, cut corners and warning stripes."""
 
 import math
 
@@ -84,11 +84,6 @@ class Cyberpunk(Skin):
         left = self.hero_size(h) + 70
         self.put(self.scroll, left, 194, w - left - 14, h - 194 - 90)
 
-    @property
-    def glitch(self):
-        """True in short bursts, so the effect does not tire the eyes."""
-        return self.view.clock % 2.6 < 0.28
-
     def paint(self, p, w, h):
         background = QLinearGradient(0, 0, w, h)
         background.setColorAt(0, QColor("#0b0b12"))
@@ -141,12 +136,6 @@ class Cyberpunk(Skin):
         p.save()
         clip_to(p, frame)
         p.drawPixmap(x, y, self.covers.get(track, size))
-        if self.glitch:
-            for n in range(7):
-                top = int((n * 47 + clock * 400) % size)
-                move = int(math.sin(clock * 50 + n * 2) * 26)
-                ghost = self.covers.get(track, size, tint=CYAN if n % 2 else RED)
-                p.drawPixmap(x + move, y + top, ghost, 0, top, size, 10 + n * 5 % 18)
         p.restore()
         p.setPen(QPen(QColor(YELLOW), 3))
         p.setBrush(Qt.BrushStyle.NoBrush)
@@ -158,9 +147,8 @@ class Cyberpunk(Skin):
         text(p, x + size - 88, y + 14, f"TRK_{number:03d}", mono(13), "white")
 
         below, title = y + size + 40, track.title.upper()
-        shift = 5 if self.glitch else 2
         big = font(28, Black, True)
-        for move, color in ((-shift, CYAN), (shift, RED), (0, YELLOW)):
+        for move, color in ((-2, CYAN), (2, RED), (0, YELLOW)):
             text(p, x + move, below, title, big, color, size)
         text(p, x, below + 25, track.artist.upper(), mono(15), "white", size)
         for n in range(40):
@@ -186,8 +174,6 @@ class Cyberpunk(Skin):
             x += 28
         p.restore()
         big = font(34, Black, True)
-        if mood == "busy" and self.glitch:
-            text(p, 30, h - 22, f"// {title}", big, BLACK)
         text(p, 24, h - 24, f"// {title}", big, front)
         area = QRectF(w * 0.42, h - 68, w * 0.58 - 24, 68)
         text_in(p, area, RIGHT, info, mono(14), front)
