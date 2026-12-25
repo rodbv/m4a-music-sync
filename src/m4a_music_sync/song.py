@@ -1,0 +1,106 @@
+"""What a song is called, from the YouTube data and from Deezer."""
+
+import json
+import re
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass, replace
+
+from m4a_music_sync.naming import file_name, key, song_key, title_case
+
+DURATION_TOLERANCE = 10
+NOISE = re.compile(
+    r"\s*[(\[【][^)\]】]*\b(?:official|oficial|video|vídeo|audio|áudio|lyrics?|letra|legendado"
+    r"|visualizer|hd|hq|4k|mv|m/v)\b[^)\]】]*[)\]】]",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class Song:
+    artist: str
+    title: str
+    album: str
+    duration: int = 0
+    cover_url: str = ""
+    track: int = 0
+
+    @property
+    def key(self):
+        return song_key(self.artist, self.title)
+
+    @property
+    def folder(self):
+        return f"{file_name(self.artist)}/{file_name(self.album)}"
+
+    @property
+    def path(self):
+        return f"{self.folder}/{self.track:02d} - {file_name(self.title)}.m4a"
+
+
+def from_youtube(info):
+    channel = re.sub(r"\s+-\s+Topic$", "", info.get("channel") or info.get("uploader") or "")
+    title = NOISE.sub("", info["title"]).strip() or info["title"]
+    if (info.get("channel") or "").endswith(" - Topic"):
+        # The artist field of these videos can be in another script than the channel name.
+        artist, title = channel, info.get("track") or title
+    elif info.get("track") and info.get("artists"):
+        artist, title = info["artists"][0], info["track"]
+    elif not re.search(r"\s[-–—]\s", title):
+        artist = channel
+    else:
+        artist, title = (part.strip() for part in re.split(r"\s[-–—]\s", title, maxsplit=1))
+    artist = artist or "YouTube"
+    return Song(
+        artist=artist,
+        title=title,
+        album=info.get("album") or artist,
+        duration=int(info.get("duration") or 0),
+        cover_url=info.get("thumbnail") or "",
+    )
+
+
+def _deezer(path, **params):
+    url = f"https://api.deezer.com/{path}?{urllib.parse.urlencode(params)}"
+    try:
+        with urllib.request.urlopen(url, timeout=20) as response:
+            return json.load(response)
+    except (OSError, ValueError):
+        return {}
+
+
+def _same_artist(a, b):
+    a, b = key(a), key(b)
+    return bool(a and b) and (a in b or b in a)
+
+
+def _is_same_song(song, hit):
+    return (
+        key(hit["title"]) == key(song.title)
+        and _same_artist(hit["artist"]["name"], song.artist)
+        and abs(hit["duration"] - song.duration) <= DURATION_TOLERANCE
+    )
+
+
+def improve_with_deezer(song, deezer=_deezer):
+    """Use Deezer's names, cover and track number, only when the song surely matches."""
+    hits = deezer("search", q=f"{song.artist} {song.title}", limit=10).get("data", [])
+    matches = [hit for hit in hits if _is_same_song(song, hit)]
+    if not matches:
+        return song
+    same_album = [hit for hit in matches if key(hit["album"]["title"]) == key(song.album)]
+    hit = (same_album or matches)[0]
+    return replace(
+        song,
+        artist=hit["artist"]["name"],
+        title=hit["title"],
+        album=hit["album"]["title"],
+        cover_url=hit["album"].get("cover_xl") or song.cover_url,
+        track=deezer(f"track/{hit['id']}").get("track_position") or 0,
+    )
+
+
+def with_clean_names(song):
+    # An artist name in capitals is usually the real spelling (REM, YOASOBI).
+    artist = song.artist if song.artist.isupper() else title_case(song.artist)
+    return replace(song, artist=artist, title=title_case(song.title), album=title_case(song.album))

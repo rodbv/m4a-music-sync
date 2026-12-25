@@ -1,0 +1,38 @@
+from m4a_music_sync.song import Song, from_youtube, improve_with_deezer
+
+
+def test_topic_channel_is_the_artist():
+    song = from_youtube({"title": "BLOODY STREAM", "channel": "Coda - Topic", "duration": 262})
+    assert (song.artist, song.title) == ("Coda", "BLOODY STREAM")
+
+
+def test_topic_channel_name_wins_over_the_artist_field():
+    info = {"title": "awake", "channel": "Taku Iwasaki - Topic", "track": "awake"}
+    assert from_youtube(info | {"artists": ["岩崎琢"]}).artist == "Taku Iwasaki"
+
+
+def test_artist_comes_from_the_video_title_without_the_noise():
+    song = from_youtube({"title": "Dio - Holy Diver (Official Music Video)", "channel": "RHINO"})
+    assert (song.artist, song.title) == ("Dio", "Holy Diver")
+
+
+def fake_deezer(duration):
+    def deezer(path, **params):
+        if path == "search":
+            album = {"title": "Bloody Stream", "cover_xl": "http://cover"}
+            hit = {"id": 7, "title": "Bloody Stream", "artist": {"name": "Coda"}}
+            return {"data": [hit | {"album": album, "duration": duration}]}
+        return {"track_position": 3}
+
+    return deezer
+
+
+def test_deezer_match_gives_album_cover_and_track():
+    song = improve_with_deezer(Song("CODA", "BLOODY STREAM", "CODA", 262), fake_deezer(260))
+    assert song.path == "Coda/Bloody Stream/03 - Bloody Stream.m4a"
+    assert song.cover_url == "http://cover"
+
+
+def test_deezer_song_with_another_duration_is_ignored():
+    song = Song("CODA", "BLOODY STREAM", "CODA", 262)
+    assert improve_with_deezer(song, fake_deezer(90)) == song
