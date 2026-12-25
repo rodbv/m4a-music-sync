@@ -83,7 +83,7 @@ class Options(QDialog):
         else:
             if player != self.settings.player_folder:
                 self.settings.player_label = drive_label(player) if player else ""
-            self.settings.music_folder = music
+            self.settings.use_music_folder(music)
             self.settings.player_folder = player
             self.settings.playlist = playlist or ""
             super().accept()

@@ -29,7 +29,7 @@ def to_copy(tmp_path):
 def test_waiting_song_is_copied_once(pc, to_copy, tmp_path):
     player = tmp_path / "player"
     player.mkdir()
-    assert copy_songs(to_copy, pc, player) == 1
+    assert copy_songs(to_copy, [pc], player) == 1
     assert (player / SONG).read_text() == "audio"
     assert JsonList(to_copy.path).items == []
 
@@ -38,14 +38,14 @@ def test_progress_counts_the_bytes_of_all_waiting_songs(pc, to_copy, tmp_path):
     add_file(pc, "Batta/Chase/01 - Chase.m4a", "12345678")
     to_copy.add("Batta/Chase/01 - Chase.m4a")
     reports = []
-    copy_songs(to_copy, pc, tmp_path / "player", lambda *report: reports.append(report))
+    copy_songs(to_copy, [pc], tmp_path / "player", lambda *report: reports.append(report))
     assert reports == [(SONG, 5, 13), ("Batta/Chase/01 - Chase.m4a", 13, 13)]
 
 
 def test_song_on_the_player_in_another_album_is_not_copied(pc, to_copy, tmp_path):
     player = tmp_path / "player"
     add_file(player, "Coda/Anthology/07 - Great Days.m4a")
-    assert copy_songs(to_copy, pc, player) == 0
+    assert copy_songs(to_copy, [pc], player) == 0
     assert not (player / SONG).exists()
 
 
@@ -55,7 +55,7 @@ def test_song_keeps_waiting_when_the_copy_fails(pc, to_copy, tmp_path, monkeypat
 
     monkeypatch.setattr("os.fsync", full)
     with pytest.raises(OSError, match="No space"):
-        copy_songs(to_copy, pc, tmp_path / "player")
+        copy_songs(to_copy, [pc], tmp_path / "player")
     assert JsonList(to_copy.path).items == [SONG]
     assert not list((tmp_path / "player").rglob("*.*"))
 
@@ -71,3 +71,15 @@ def test_player_is_found_by_its_label_when_the_drive_changes(tmp_path):
 
 def test_another_drive_at_the_same_path_is_not_the_player(tmp_path):
     assert find_player(tmp_path, "M2", lambda _: "OTHER", list) is None
+
+
+def test_waiting_song_in_the_old_music_folder_is_copied(pc, to_copy, tmp_path):
+    assert copy_songs(to_copy, [tmp_path / "new", pc], tmp_path / "player") == 1
+    assert (tmp_path / "player" / SONG).exists()
+
+
+def test_song_added_by_another_window_stays_in_the_list(to_copy):
+    other = JsonList(to_copy.path)
+    other.add("second")
+    to_copy.add("third")
+    assert JsonList(to_copy.path).items == [SONG, "second", "third"]

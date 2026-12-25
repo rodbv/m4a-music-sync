@@ -87,7 +87,7 @@ class SongList(QWidget):
                 if track.state == "found" and button.contains(event.position()):
                     self.skin.download.emit(track.video_id)
                 else:
-                    self.skin.view.select(track)
+                    self.skin.select.emit(track)
                 self.skin.refresh()
 
     def paintEvent(self, event):
@@ -117,6 +117,7 @@ class Skin(QWidget):
 
     start = Signal(str)
     download = Signal(str)
+    select = Signal(object)
     control = Signal(str, float)  # Of the drawing of the player.
     start_playlist = Signal()
     stop = Signal()

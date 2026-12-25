@@ -6,6 +6,7 @@ import threading
 
 from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
+from m4a_music_sync.links import video_link
 from m4a_music_sync.youtube import DownloadFailed
 
 PREPARING = "Preparando..."
@@ -26,6 +27,8 @@ class Worker(QThread):
         super().__init__()
         self.session, self.link, self.words = session, link, words
         self.cancel = threading.Event()
+        self.keep_for_later = threading.Event()  # Set when the window closes.
+        self.copying = False
 
     def run(self):
         try:
@@ -57,6 +60,11 @@ class Worker(QThread):
         player = self.session.player()
         if not player or not (self.session.to_copy.items or self.link):
             return
+        # First the flag, then the question: `close` does the same in the opposite order.
+        self.copying = True
+        if self.keep_for_later.is_set():
+            self.copying = False
+            return
         self.copy_started.emit()
         # The byte counts can be larger than a 32-bit integer, so the signal uses floats.
         self.session.copy(player, lambda *progress: self.copied.emit(*progress))
@@ -68,6 +76,7 @@ class Controller(QObject):
         super().__init__(parent)
         self.session, self.view = session, view
         self.worker = None
+        self.served_player = None  # The connected player that already had its copy.
         self.queue = []  # Ids of the results that the user clicked.
         self.watch = QTimer(self, interval=2000, timeout=self.look_for_player)
         self.watch.start()
@@ -75,7 +84,7 @@ class Controller(QObject):
 
     def look_for_player(self):
         """Copy the waiting songs as soon as the user connects the player."""
-        if self.view.running:
+        if self.view.copying:
             return
         was_connected = self.view.player_connected
         player = self.session.player()
@@ -84,10 +93,14 @@ class Controller(QObject):
         self.view.songs_waiting = len(self.session.to_copy.items)
         if not player:
             self.view.copied = False
-        elif not was_connected:
+            self.served_player = None
+            return
+        if not was_connected:
             self.view.free_space = f"{shutil.disk_usage(player).free / 1e9:.0f} GB livres"
-            if self.session.to_copy.items:
-                self.start()
+        # A failed copy waits for a new connection, so it does not repeat every two seconds.
+        waiting = self.session.to_copy.items and player != self.served_player
+        if waiting and not self.view.running:
+            self.start()
 
     def search(self, words):
         """Show the songs that YouTube finds. The user then clicks the right one."""
@@ -110,8 +123,7 @@ class Controller(QObject):
             self.start_next()
 
     def start_next(self):
-        link = f"https://www.youtube.com/watch?v={self.queue.pop(0)}"
-        self.start(link, keep_songs=True)
+        self.start(video_link(self.queue.pop(0)), keep_songs=True)
 
     def run(self, worker, notice=""):
         self.view.notice = notice
@@ -133,10 +145,21 @@ class Controller(QObject):
         """Stop the downloads after the current song. The finished songs are still copied."""
         if self.worker and self.view.running and not self.view.copying:
             self.worker.cancel.set()
-            for video_id in self.queue:
-                self.view.update_song(video_id, None, "found")
             self.queue.clear()
             self.view.notice = "Parando depois desta música..."
+
+    def close(self):
+        """Stop the work. Return False during a copy, which must not stop in the middle."""
+        worker = self.worker
+        if not worker or not worker.isRunning():
+            return True
+        worker.keep_for_later.set()
+        if worker.copying:
+            worker.keep_for_later.clear()
+            return False
+        self.queue.clear()
+        worker.cancel.set()
+        return True
 
     def on_song(self, video_id, song, state, fraction):
         self.view.update_song(video_id, song, state, fraction)
@@ -154,6 +177,7 @@ class Controller(QObject):
 
     def on_copy_started(self):
         self.view.copying = True
+        self.served_player = self.session.player()
 
     def on_summary(self, result):
         new, repeated, failed = map(len, (result.new, result.repeated, result.failed))
@@ -161,6 +185,7 @@ class Controller(QObject):
         if not new + repeated + failed:
             self.view.notice = "Nenhuma música nova"
         if result.blocked:
+            self.queue.clear()
             self.view.notice = "O YouTube bloqueou por enquanto. Tente mais tarde"
 
     def on_found(self, songs):
@@ -176,6 +201,7 @@ class Controller(QObject):
 
     def on_finished(self):
         self.view.running = False
+        self.view.settle(self.session.history, self.queue)
         if self.queue:
             self.start_next()
         else:

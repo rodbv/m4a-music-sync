@@ -1,4 +1,5 @@
 import os
+import threading
 
 import pytest
 
@@ -6,7 +7,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QEventLoop, QPoint, QPointF, Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from m4a_music_sync.settings import Settings
 from m4a_music_sync.song import Song
@@ -104,7 +105,7 @@ def test_waiting_songs_are_copied_when_the_player_is_connected(window, tmp_path)
     assert (tmp_path / "player" / SONG.path).exists()
 
 
-def test_private_link_shows_a_message(window):
+def test_download_failed_for_the_link_shows_a_message(window):
     def download(*_, **__):
         raise DownloadFailed("private")
 
@@ -219,7 +220,7 @@ def test_search_without_results_says_so(window):
     assert window.view.notice == "Não achei essa música"
 
 
-def test_search_without_internet_shows_a_message(window):
+def test_download_failed_in_a_search_shows_a_message(window):
     def search(words):
         raise DownloadFailed("no network")
 
@@ -408,7 +409,7 @@ def test_song_continues_during_a_new_search(window, media):
     assert window.view.hero.video_id == "abc"
 
 
-def test_sound_that_does_not_open_shows_a_message(window, media):
+def test_download_failed_for_a_sound_shows_a_message(window, media):
     def sound_address(video_id):
         raise DownloadFailed("blocked")
 
@@ -417,3 +418,92 @@ def test_sound_that_does_not_open_shows_a_message(window, media):
     wait_for_address(window)
     assert window.view.sound == "stopped"
     assert "Não consegui tocar" in window.view.notice
+
+
+def test_next_after_a_new_search_plays_the_first_result(window, media):
+    press(window, *PLAY)
+    wait_for_address(window)
+    window.controller.session.search = lambda words: [("ghi", "other", SONG)]
+    window.start("other")
+    wait(window)
+    press(window, *NEXT)
+    assert window.view.hero.video_id == "ghi"
+
+
+def test_repeated_song_plays_the_file_that_is_on_the_pc(window, media, tmp_path):
+    file = tmp_path / "pc" / "Coda" / "Anthology" / "07 - Great Days.m4a"
+    file.parent.mkdir(parents=True)
+    file.write_text("audio")
+    window.view.update_song("abc", SONG, "repeated")
+    press(window, *PLAY)
+    assert media.calls == ["07 - Great Days.m4a", "play"]
+
+
+def test_result_already_in_the_history_becomes_repeated(window):
+    window.controller.session.history.add("abc", "Coda - Great Days")
+    window.view.update_song("abc", SONG, "found")
+    window.controller.add("abc")
+    wait(window)
+    assert [track.state for track in window.view.tracks] == ["repeated"]
+
+
+def test_youtube_block_returns_the_songs_to_the_results(window):
+    def download(link, on_song, **_):
+        on_song("abc", SONG, "downloading", 0.5)
+        return Result(blocked=True)
+
+    window.controller.session.download = download
+    for video_id in ("abc", "def"):
+        window.view.update_song(video_id, SONG, "found")
+        window.controller.add(video_id)
+    wait(window)
+    assert [track.state for track in window.view.tracks] == ["found", "found"]
+    assert not window.view.running
+
+
+def test_player_connected_during_a_download_is_shown(window, tmp_path):
+    (tmp_path / "player").rename(tmp_path / "away")
+    window.controller.look_for_player()
+    window.view.running = True
+    (tmp_path / "away").rename(tmp_path / "player")
+    window.controller.look_for_player()
+    window.view.running = False
+    assert window.view.connection == ("CONECTADO", "ok")
+
+
+def test_close_during_a_download_leaves_the_copy_for_later(window, tmp_path):
+    release = threading.Event()
+
+    def download(link, cancelled, **_):
+        release.wait(5)
+        file = tmp_path / "pc" / SONG.path
+        file.parent.mkdir(parents=True)
+        file.write_text("audio")
+        window.controller.session.to_copy.add(SONG.path)
+        return Result(new=[SONG.name])
+
+    window.controller.session.download = download
+    window.start(LINK)
+    threading.Timer(0.2, release.set).start()
+    assert window.close()
+    assert not (tmp_path / "player" / SONG.path).exists()
+    assert window.controller.session.to_copy.items == [SONG.path]
+
+
+def test_close_during_a_copy_is_refused(window, monkeypatch):
+    release, started = threading.Event(), threading.Event()
+
+    def copy(player, report):
+        started.set()
+        release.wait(5)
+
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args[-1]))
+    window.controller.session.download = lambda link, **_: Result()
+    window.controller.session.copy = copy
+    window.start(LINK)
+    started.wait(5)
+    assert not window.close()
+    release.set()
+    wait(window)
+    assert warnings

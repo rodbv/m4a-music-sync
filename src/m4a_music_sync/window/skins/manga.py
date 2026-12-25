@@ -60,7 +60,6 @@ class Manga(Skin):
     def paint(self, p, w, h):
         p.fillRect(QRectF(0, 0, w, h), QColor(INK))
         p.setPen(Qt.PenStyle.NoPen)
-        # Halftone dots that grow to the lower left corner.
         p.setBrush(QColor("#3b1a6b"))
         for row, y in enumerate(range(100, h, 22)):
             for x in range(11 * (row % 2), w, 22):

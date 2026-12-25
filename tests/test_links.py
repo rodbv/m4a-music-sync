@@ -21,6 +21,7 @@ OPEN_VIDEO = "#sv=CAUSGQoIMzYyYjQ1NGISC3h3VFB2Y1BZYU9vGAAgleePpQZSAggB"
         "https://www.youtube.com/shorts/xwTPvcPYaOo?feature=share",
         "olha essa https://youtu.be/xwTPvcPYaOo muito boa",
         GOOGLE + OPEN_VIDEO,
+        GOOGLE.replace("google.com", "google.pt") + OPEN_VIDEO,
         GOOGLE + "#fpstate=ive&vld=cid:1a2b3c4d,vid:xwTPvcPYaOo,st:0",
         "https://www.google.com.br/url?sa=t&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DxwTPvcPYaOo",
     ],
@@ -75,5 +76,5 @@ def test_playlist_field_takes_the_playlist_and_refuses_a_single_video(text, expe
         ("  ", None),
     ],
 )
-def test_words_to_search(text, expected):
+def test_text_or_results_page_gives_the_words_and_other_links_none(text, expected):
     assert words_to_search(text) == expected

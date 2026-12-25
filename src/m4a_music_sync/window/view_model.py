@@ -37,13 +37,13 @@ class Track:
     def faded(self):
         return self.state in ("repeated", "failed")
 
-    def label(self, names=STATES):
+    def label(self):
         detail = ""
         if self.state == "downloading":
             detail = f" {self.fraction:.0%}"
         elif self.state == "found":
             detail = f" {self.duration // 60}:{self.duration % 60:02d}"
-        return names.get(self.state, STATES[self.state]) + detail
+        return STATES[self.state] + detail
 
 
 class ViewModel:
@@ -125,6 +125,13 @@ class ViewModel:
             if track.state == "copying":
                 track.state = "ready"
         self.copying, self.current = False, None
+
+    def settle(self, known_videos, queued):
+        """After a run, no song stays at work: it is a repeated one, or the user can ask again."""
+        for track in self.tracks:
+            unfinished = track.state in ("waiting", "downloading", "processing")
+            if unfinished and track.video_id not in queued:
+                track.state = "repeated" if track.video_id in known_videos else "found"
 
     def select(self, track):
         """Show this song large. The second click returns to the song at work."""

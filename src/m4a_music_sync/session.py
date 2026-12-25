@@ -3,7 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from m4a_music_sync.library import VideoHistory, songs_in
+from m4a_music_sync.library import VideoHistory, find_song, songs_in
 from m4a_music_sync.player import JsonList, copy_songs, find_player
 from m4a_music_sync.song import from_youtube, improve_with_deezer, with_clean_names
 from m4a_music_sync.sync import sync
@@ -56,4 +56,10 @@ class Session:
         )
 
     def copy(self, player, report):
-        return copy_songs(self.to_copy, self.settings.music_path, player, report)
+        return copy_songs(self.to_copy, self.settings.owned_paths, player, report)
+
+    def file_of(self, song_path, keys):
+        """The file on the PC with this path, or else with the same song. None without a file."""
+        places = [folder / song_path for folder in self.settings.owned_paths]
+        exact = next((place for place in places if place.is_file()), None)
+        return exact or find_song(self.settings.owned_paths, keys)

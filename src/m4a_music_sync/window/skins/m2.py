@@ -150,7 +150,6 @@ def paint_controls(p, area, w, sound, clock):
         left = x - half * 0.7
         p.drawPolygon(polygon((left, y - half), (x + half, y), (left, y + half)))
     text_in(p, area, RIGHT, "NOR", font(w * 0.06, DemiBold), WHITE)
-    # Repeat: an open circle.
     p.setPen(QPen(QColor(WHITE), 1.6))
     p.setBrush(Qt.BrushStyle.NoBrush)
     circle = QRectF(area.x(), center.y() - w * 0.035, w * 0.07, w * 0.07)

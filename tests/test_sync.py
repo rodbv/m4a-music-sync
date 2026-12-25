@@ -67,7 +67,7 @@ def test_failed_song_is_tried_again_on_the_next_run(run):
     assert run({"a": "Great Days", "b": "Chase"}).new == ["Coda - Great Days"]
 
 
-def test_youtube_block_stops_the_run(run):
+def test_youtube_blocked_stops_the_run(run):
     result = run({"a": YouTubeBlocked("not a bot"), "b": "Chase"})
     assert result.blocked and result.new == []
 

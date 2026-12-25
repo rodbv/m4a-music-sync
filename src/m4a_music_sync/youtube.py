@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yt_dlp
 
-from m4a_music_sync.links import video_id_in
+from m4a_music_sync.links import video_id_in, video_link
 
 
 class DownloadFailed(Exception):
@@ -55,7 +55,7 @@ class YouTube:
         return [video for video in info["entries"] if video.get("duration")]
 
     def info(self, video_id):
-        return self._extract(f"https://www.youtube.com/watch?v={video_id}")
+        return self._extract(video_link(video_id))
 
     def download(self, video_id, folder, on_fraction):
         def hook(status):
@@ -65,7 +65,7 @@ class YouTube:
                 on_fraction(min(status.get("downloaded_bytes", 0) / size, 0.99))
 
         self._extract(
-            f"https://www.youtube.com/watch?v={video_id}",
+            video_link(video_id),
             download=True,
             progress_hooks=[hook],
             outtmpl=str(Path(folder) / "audio.%(ext)s"),

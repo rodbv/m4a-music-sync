@@ -10,6 +10,8 @@ def _ffmpeg(*args):
         ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *map(str, args)],
         check=True,
         capture_output=True,
+        # Without this, Windows opens a console for each call from the window.
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
 
 

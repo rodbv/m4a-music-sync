@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QStackedWidget
 
 from m4a_music_sync.links import clean_link, words_to_search
 from m4a_music_sync.session import Session
-from m4a_music_sync.settings import Settings, settings_folder
+from m4a_music_sync.settings import BrokenSettings, Settings, settings_folder
 from m4a_music_sync.window.controller import Controller
 from m4a_music_sync.window.covers import Covers
 from m4a_music_sync.window.options import Options
@@ -41,6 +41,7 @@ class Window(QStackedWidget):
             skin.start_playlist.connect(self.start_playlist)
             skin.stop.connect(self.controller.cancel)
             skin.control.connect(self.sound.use)
+            skin.select.connect(self.view.select)
             skin.choose_skin.connect(self.show_skin_menu)
             skin.open_options.connect(self.open_options)
         self.use_skin(settings.skin if settings.skin in SKINS else next(iter(SKINS)))
@@ -100,23 +101,19 @@ class Window(QStackedWidget):
             self.controller.start(self.settings.playlist)
 
     def open_options(self):
-        """Return True when the user saves."""
-        if not Options(self.settings, self).exec():
-            return False
-        self.settings.save(self.settings_path)
-        self.controller.look_for_player()
-        return True
+        if Options(self.settings, self).exec():
+            self.settings.save(self.settings_path)
+            self.controller.look_for_player()
 
     def closeEvent(self, event):
-        if self.view.copying:
+        if not self.controller.close():
             QMessageBox.warning(self, "Copiando", "Espere a cópia para o player terminar.")
             event.ignore()
             return
         self.hide()
         self.sound.close()
         worker = self.controller.worker
-        if worker and worker.isRunning():
-            self.controller.cancel()
+        if worker:
             worker.wait()
         event.accept()
 
@@ -138,7 +135,11 @@ def main():
     if not shutil.which("ffmpeg"):
         QMessageBox.critical(None, "m4a-music-sync", "Falta instalar o FFmpeg.")
         sys.exit(1)
-    settings = Settings.load(args.settings_folder / "settings.json")
+    try:
+        settings = Settings.load(args.settings_folder / "settings.json")
+    except BrokenSettings as error:
+        QMessageBox.critical(None, "m4a-music-sync", str(error))
+        sys.exit(1)
     window = Window(settings, args.settings_folder)
     window.resize(1080, 760)
     window.show()

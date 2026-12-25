@@ -3,6 +3,7 @@
 from PySide6.QtCore import QObject, QThread, QUrl, Signal
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 
+from m4a_music_sync.naming import song_keys
 from m4a_music_sync.youtube import DownloadFailed
 
 
@@ -33,6 +34,7 @@ class Sound(QObject):
         self.media = QMediaPlayer(self)
         self.media.setAudioOutput(self.output)
         self.media.positionChanged.connect(self.on_position)
+        self.media.durationChanged.connect(self.on_duration)
         self.media.mediaStatusChanged.connect(self.on_status)
         self.media.errorOccurred.connect(self.on_error)
 
@@ -64,7 +66,10 @@ class Sound(QObject):
         """Show the next or previous song. It also plays when a song was playing."""
         tracks = self.view.tracks
         place = next((n for n, track in enumerate(tracks) if track is self.view.hero), None)
-        if place is None or not 0 <= place + step < len(tracks):
+        if place is None:
+            # After a new search, the song that plays is not in the list.
+            place = -step
+        if not 0 <= place + step < len(tracks):
             return
         was_active = self.view.sound in ("playing", "loading")
         self.view.selected = tracks[place + step]
@@ -74,8 +79,9 @@ class Sound(QObject):
     def start(self, track):
         self.stop()
         self.view.sound_track, self.view.sound_position = track, 0.0
-        file = self.session.settings.music_path / track.path
-        if track.path and track.state != "found" and file.is_file():
+        owned = track.path and track.state != "found"
+        file = owned and self.session.file_of(track.path, song_keys(track.artist, track.title))
+        if file:
             self.play(QUrl.fromLocalFile(str(file)))
         elif track.video_id in self.addresses:
             self.play(QUrl(self.addresses[track.video_id]))
@@ -128,6 +134,11 @@ class Sound(QObject):
     def on_position(self, milliseconds):
         if self.view.sound != "stopped":
             self.view.sound_position = milliseconds / 1000
+
+    def on_duration(self, milliseconds):
+        """Songs that waited since an earlier run have no duration in the list."""
+        if self.view.sound != "stopped" and not self.view.sound_track.duration:
+            self.view.sound_track.duration = milliseconds // 1000
 
     def on_status(self, status):
         if status == QMediaPlayer.MediaStatus.EndOfMedia:

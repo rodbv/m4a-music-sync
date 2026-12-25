@@ -12,10 +12,6 @@ class Covers(QObject):
         self.originals = {}  # url: picture, or None while it loads.
         self.drawn = {}
 
-    def clear(self):
-        self.originals.clear()
-        self.drawn.clear()
-
     def get(self, track, size, radius=0, faded=False):
         """A square picture of the song. A placeholder takes its place until it loads."""
         url = track.cover_url if track else ""

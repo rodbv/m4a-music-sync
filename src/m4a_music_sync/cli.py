@@ -1,4 +1,4 @@
-"""The window the user sees. All messages are in Portuguese."""
+"""The terminal version. All messages are in Portuguese."""
 
 import argparse
 import shutil
@@ -10,7 +10,7 @@ from m4a_music_sync.links import clean_link, clean_playlist_link
 from m4a_music_sync.player import drive_label
 from m4a_music_sync.screen import Timeline
 from m4a_music_sync.session import Session
-from m4a_music_sync.settings import Settings, settings_folder
+from m4a_music_sync.settings import BrokenSettings, Settings, settings_folder
 from m4a_music_sync.youtube import DownloadFailed
 
 QUESTION = """
@@ -40,7 +40,7 @@ def choose_folders(settings, settings_path, ask=input, pick=pick_folder, label_o
     """Ask for both folders and store them."""
     print(f"Escolha a pasta do PC para guardar as músicas. Cancelar usa {settings.music_path}")
     chosen = pick("Pasta das músicas no PC", settings.music_path)
-    settings.music_folder = str(chosen or settings.music_path)
+    settings.use_music_folder(chosen or settings.music_path)
     settings.save(settings_path)
 
     answer = ask("\nConecte o player e aperte Enter (ou digite N se não tiver um player): ")
@@ -114,7 +114,10 @@ def main():
     if args.link and not given_link:
         sys.exit(NOT_A_LINK)
     settings_path = args.settings_folder / "settings.json"
-    settings = Settings.load(settings_path)
+    try:
+        settings = Settings.load(settings_path)
+    except BrokenSettings as error:
+        sys.exit(str(error))
     if args.choose_folders or (interactive and not settings.music_folder):
         choose_folders(settings, settings_path)
     link = given_link or ask_link(settings, settings_path)

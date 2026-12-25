@@ -6,10 +6,14 @@ import re
 from urllib.parse import parse_qs, urlparse
 
 YOUTUBE = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"}
-GOOGLE = re.compile(r"(www\.)?google\.com?(\.[a-z]{2})?")
+GOOGLE = re.compile(r"(www\.)?google\.(com?\.)?[a-z]{2,3}")
 URL = re.compile(r"https?://\S+")
 URL_WITHOUT_SCHEME = re.compile(r"(?:(?:www|m|music)\.)?(?:youtube\.com|youtu\.be)/\S+")
 VIDEO_ID = re.compile(r"[\w-]{11}", re.ASCII)
+
+
+def video_link(video_id):
+    return f"https://www.youtube.com/watch?v={video_id}"
 
 
 def clean_link(text):
@@ -23,7 +27,7 @@ def clean_link(text):
     if not url or url.hostname not in YOUTUBE:
         return None
     if video_id := _video_id(url):
-        return f"https://www.youtube.com/watch?v={video_id}"
+        return video_link(video_id)
     if playlist_id := _parameter(url.query, "list"):
         return f"https://www.youtube.com/playlist?list={playlist_id}"
     is_page = url.path in ("", "/", "/watch", "/results", "/playlist")

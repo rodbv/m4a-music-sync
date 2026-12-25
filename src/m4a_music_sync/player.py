@@ -1,11 +1,10 @@
 """Find the player and copy the new songs to it."""
 
-import json
 import os
 import sys
 from pathlib import Path
 
-from m4a_music_sync.library import keys_of, songs_in
+from m4a_music_sync.library import keys_of, read_json, songs_in, write_json
 
 BLOCK_SIZE = 1024 * 1024
 
@@ -50,51 +49,50 @@ class JsonList:
 
     def __init__(self, path):
         self.path = Path(path)
-        self.items = json.loads(self.path.read_text("utf-8")) if self.path.exists() else []
+        self.items = read_json(self.path, [])
 
     def replace(self, items):
         self.items = list(items)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        partial = self.path.with_suffix(".tmp")
-        partial.write_text(json.dumps(self.items, ensure_ascii=False, indent=1), "utf-8")
-        partial.replace(self.path)
+        write_json(self.path, self.items)
 
     def add(self, item):
-        self.replace([*self.items, item])
+        # The terminal and the window can be open at the same time.
+        self.replace([*read_json(self.path, []), item])
 
     def remove(self, item):
-        self.replace(other for other in self.items if other != item)
+        self.replace(other for other in read_json(self.path, []) if other != item)
 
 
-def copy_songs(to_copy, music_folder, player_folder, report=lambda name, done, total: None):
-    """Copy the waiting songs. A song leaves the list only when it is on the player.
+def copy_songs(to_copy, music_folders, player_folder, report=lambda name, done, total: None):
+    """Copy the waiting songs. A song leaves the list when it is on the player, or when its file
+    is in none of the music folders.
 
     `report` receives the file name, the bytes already copied and the total bytes.
     """
-    names = _missing_songs(to_copy, Path(music_folder), songs_in(player_folder))
-    total = sum((Path(music_folder) / name).stat().st_size for name in names)
+    sources = _missing_songs(to_copy, music_folders, songs_in(player_folder))
+    total = sum(source.stat().st_size for source in sources.values())
     done = 0
-    for name in names:
-        source = Path(music_folder) / name
+    for name, source in sources.items():
         for size in _copy_file(source, Path(player_folder) / name):
             done += size
             report(name, done, total)
         to_copy.remove(name)
     if hasattr(os, "sync"):
         os.sync()  # Folder entries, which fsync of the files does not include.
-    return len(names)
+    return len(sources)
 
 
-def _missing_songs(to_copy, music_folder, on_player):
-    names = []
+def _missing_songs(to_copy, music_folders, on_player):
+    sources = {}
     for name in list(to_copy.items):
-        source = music_folder / name
-        if source.is_file() and not keys_of(source) & on_player:
-            names.append(name)
+        places = [Path(folder) / name for folder in music_folders]
+        source = next((place for place in places if place.is_file()), None)
+        if source and not keys_of(source) & on_player:
+            sources[name] = source
             on_player |= keys_of(source)
         else:
             to_copy.remove(name)
-    return names
+    return sources
 
 
 def _copy_file(source, destination):

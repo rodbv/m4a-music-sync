@@ -3,7 +3,7 @@
 import json
 import os
 import sys
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 DEFAULT_MUSIC_FOLDER = "~/Music"
@@ -15,6 +15,10 @@ def settings_folder():
     else:
         base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
     return base / "m4a-music-sync"
+
+
+class BrokenSettings(Exception):
+    pass
 
 
 @dataclass
@@ -29,7 +33,6 @@ class Settings:
     existing_folders: list[str] = field(default_factory=list)
     # Browser whose YouTube login yt-dlp uses, for example "firefox".
     browser: str = ""
-    # Look of the window.
     skin: str = "cyberpunk"
 
     @property
@@ -40,9 +43,22 @@ class Settings:
     def owned_paths(self):
         return [self.music_path, *(Path(folder).expanduser() for folder in self.existing_folders)]
 
+    def use_music_folder(self, folder):
+        """The songs of the old folder are still owned, and some can be waiting for the player."""
+        old = self.music_path
+        self.music_folder = str(folder)
+        if old != self.music_path and old.is_dir() and old not in self.owned_paths:
+            self.existing_folders.append(str(old))
+
     @classmethod
     def load(cls, path):
-        return cls(**json.loads(path.read_text("utf-8"))) if path.exists() else cls()
+        if not path.exists():
+            return cls()
+        try:
+            data = json.loads(path.read_text("utf-8"))
+            return cls(**{f.name: data[f.name] for f in fields(cls) if f.name in data})
+        except (ValueError, TypeError) as error:
+            raise BrokenSettings(f"O arquivo {path} tem um erro: {error}") from error
 
     def save(self, path):
         path.parent.mkdir(parents=True, exist_ok=True)
