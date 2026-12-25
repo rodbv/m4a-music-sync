@@ -18,7 +18,7 @@ from m4a_music_sync.player import drive_label
 
 
 class Options(QDialog):
-    def __init__(self, settings, parent=None):
+    def __init__(self, settings, parent=None, folders_only=False):
         super().__init__(parent)
         self.settings = settings
         self.setWindowTitle("Opções")
@@ -37,7 +37,10 @@ class Options(QDialog):
         self.player = self.add_folder(
             "Pasta das músicas no player (conecte o player antes)", settings.player_folder
         )
-        self.playlist = self.add_field("Link da sua playlist do YouTube", settings.playlist)
+        self.playlist = QLineEdit(settings.playlist)
+        if not folders_only:
+            self.layout_.addWidget(QLabel("Link da sua playlist do YouTube"))
+            self.layout_.addWidget(self.playlist)
         self.problem = QLabel()
         self.problem.setStyleSheet("color: #ff5c7a")
         self.layout_.addWidget(self.problem)
@@ -47,12 +50,6 @@ class Options(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         self.layout_.addWidget(buttons)
-
-    def add_field(self, title, value):
-        field = QLineEdit(value)
-        self.layout_.addWidget(QLabel(title))
-        self.layout_.addWidget(field)
-        return field
 
     def add_folder(self, title, value):
         field, row = QLineEdit(value), QHBoxLayout()

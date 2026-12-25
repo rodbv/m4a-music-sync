@@ -44,7 +44,7 @@ class Window(QStackedWidget):
             skin.control.connect(self.sound.use)
             skin.select.connect(self.view.select)
             skin.choose_skin.connect(self.show_skin_menu)
-            skin.open_options.connect(self.open_options)
+            skin.open_options.connect(lambda: self.open_options())
         self.use_skin(settings.skin if settings.skin in SKINS else next(iter(SKINS)))
         QShortcut(QKeySequence("Ctrl+T"), self, activated=self.use_next_skin)
         self.drawing = QTimer(self, interval=FAST, timeout=self.draw)
@@ -101,8 +101,12 @@ class Window(QStackedWidget):
         if self.settings.playlist:
             self.controller.start(self.settings.playlist)
 
-    def open_options(self):
-        if Options(self.settings, self).exec():
+    def choose_folders(self):
+        """The first run needs only the folders. The playlist can wait."""
+        self.open_options(folders_only=True)
+
+    def open_options(self, folders_only=False):
+        if Options(self.settings, self, folders_only).exec():
             self.settings.save(self.settings_path)
             self.controller.look_for_player()
 
@@ -148,7 +152,7 @@ def main():
     window.resize(1080, 760)
     window.show()
     if not settings.music_folder:
-        QTimer.singleShot(0, window.open_options)
+        QTimer.singleShot(0, window.choose_folders)
     code = app.exec()
     this_program.unlock()
     sys.exit(code)

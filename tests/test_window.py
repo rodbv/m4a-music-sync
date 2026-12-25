@@ -13,6 +13,7 @@ from m4a_music_sync.settings import Settings
 from m4a_music_sync.song import Song
 from m4a_music_sync.sync import Result
 from m4a_music_sync.window.app import Window, load_fonts
+from m4a_music_sync.window.options import Options
 from m4a_music_sync.window.skins import SKINS, m2
 from m4a_music_sync.window.view_model import ViewModel
 from m4a_music_sync.youtube import DownloadFailed
@@ -561,3 +562,17 @@ def test_copy_error_disappears_when_the_next_copy_succeeds(window, tmp_path, mon
     wait(window)
     assert window.view.player[0] == "PODE EJETAR"
     assert window.view.notice == ""
+
+
+@pytest.mark.parametrize(("folders_only", "visible"), [(True, False), (False, True)])
+def test_options_ask_for_the_playlist_only_after_the_first_run(window, folders_only, visible):
+    options = Options(window.settings, window, folders_only)
+    options.show()
+    assert options.playlist.isVisible() is visible
+    options.close()
+
+
+def test_first_run_keeps_a_playlist_saved_before(window, tmp_path):
+    window.settings.playlist = "https://www.youtube.com/playlist?list=PL1"
+    Options(window.settings, window, folders_only=True).accept()
+    assert window.settings.playlist == "https://www.youtube.com/playlist?list=PL1"
