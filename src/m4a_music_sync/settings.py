@@ -6,6 +6,8 @@ import sys
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
+from m4a_music_sync.storage import write_json
+
 DEFAULT_MUSIC_FOLDER = "~/Music"
 
 
@@ -70,5 +72,4 @@ class Settings:
         return cls(**known)
 
     def save(self, path):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(asdict(self), ensure_ascii=False, indent=2) + "\n", "utf-8")
+        write_json(path, asdict(self))

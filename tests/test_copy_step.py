@@ -4,10 +4,10 @@ import pytest
 from rich.console import Console
 
 from m4a_music_sync.cli import copy_to_player
-from m4a_music_sync.player import JsonList
 from m4a_music_sync.screen import Timeline
 from m4a_music_sync.session import Session
 from m4a_music_sync.settings import Settings
+from m4a_music_sync.storage import JsonList
 
 SONG = "Coda/Great Days/01 - Great Days.m4a"
 

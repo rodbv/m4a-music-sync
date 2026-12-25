@@ -1,7 +1,8 @@
 import pytest
 
-from m4a_music_sync.library import VideoHistory, songs_in
+from m4a_music_sync.library import songs_in
 from m4a_music_sync.song import Song
+from m4a_music_sync.storage import VideoHistory
 from m4a_music_sync.sync import sync
 from m4a_music_sync.youtube import DownloadFailed, YouTubeBlocked
 
@@ -74,7 +75,11 @@ def test_youtube_blocked_stops_the_run(run):
     assert result.blocked and result.new == []
 
 
-def test_artist_with_a_character_not_allowed_in_files_is_recognized(tmp_path):
-    song = Song("AC/DC", "T.N.T.", "High Voltage")
+@pytest.mark.parametrize(
+    ("artist", "title"),
+    [("AC/DC", "T.N.T."), ("Earth - Wind", "September"), ("Prince", "1999 - Live"), ("Coda", "7")],
+)
+def test_saved_song_is_recognized_by_its_file_name(tmp_path, artist, title):
+    song = Song(artist, title, "Album")
     add_file(tmp_path, song.path)
-    assert songs_in(tmp_path) & song.keys
+    assert songs_in(tmp_path) == song.keys

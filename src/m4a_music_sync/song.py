@@ -6,7 +6,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass, replace
 
-from m4a_music_sync.naming import file_name, key, song_keys, title_case
+from m4a_music_sync.naming import key, song_keys, song_path, title_case
 
 DURATION_TOLERANCE = 10
 NOISE = re.compile(
@@ -34,12 +34,8 @@ class Song:
         return f"{self.artist} - {self.title}"
 
     @property
-    def folder(self):
-        return f"{file_name(self.artist)}/{file_name(self.album)}"
-
-    @property
     def path(self):
-        return f"{self.folder}/{file_name(self.artist)} - {file_name(self.title)}.m4a"
+        return song_path(self.artist, self.album, self.title)
 
 
 def channel_name(info):

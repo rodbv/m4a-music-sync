@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from pathlib import PurePath
 
 SMALL_WORDS = frozenset(
     """
@@ -73,6 +74,22 @@ def file_name(text):
     if WINDOWS_RESERVED.fullmatch(text):
         text = "_" + text
     return text or "_"
+
+
+def song_path(artist, album, title):
+    """Where a song is inside a music folder. `names_in` does the opposite."""
+    artist = file_name(artist)
+    return f"{artist}/{file_name(album)}/{artist} - {file_name(title)}.m4a"
+
+
+def names_in(path):
+    """Artist and title of a song file. Older files have NN - Title.m4a as the name."""
+    path = PurePath(path)
+    artist = path.parent.parent.name
+    title = path.stem.removeprefix(f"{artist} - ")
+    if title == path.stem:
+        title = re.sub(r"^\d+ - ", "", title)
+    return artist, title
 
 
 def key(text):

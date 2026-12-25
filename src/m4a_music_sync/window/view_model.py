@@ -1,7 +1,8 @@
 """What the window shows, without any drawing. Every skin reads the same object."""
 
 from dataclasses import dataclass
-from pathlib import Path
+
+from m4a_music_sync.naming import names_in
 
 STAGES = {"search": "Procurar", "download": "Baixar", "process": "Arrumar", "copy": "Copiar"}
 STATES = {
@@ -105,9 +106,8 @@ class ViewModel:
             None,
         )
         if not track:
-            path = Path(name)
-            title = path.stem.split(" - ", 1)[-1]
-            track = Track(title, path.parts[0], path=name)
+            artist, title = names_in(name)
+            track = Track(title, artist, path=name)
             self.tracks.append(track)
         if self.current is not track and self.current and self.current.state == "copying":
             self.current.state = "on_player"

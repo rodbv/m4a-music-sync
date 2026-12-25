@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-from m4a_music_sync.library import keys_of, read_json, songs_in, write_json
+from m4a_music_sync.library import keys_of, songs_in
 
 BLOCK_SIZE = 1024 * 1024
 
@@ -42,25 +42,6 @@ def find_player(folder, label, label_of=drive_label, drives=drives):
             if label_of(drive) == label and moved.is_dir():
                 return moved
     return None
-
-
-class JsonList:
-    """A list kept in a JSON file."""
-
-    def __init__(self, path):
-        self.path = Path(path)
-        self.items = read_json(self.path, [])
-
-    def replace(self, items):
-        self.items = list(items)
-        write_json(self.path, self.items)
-
-    def add(self, item):
-        # The terminal and the window can be open at the same time.
-        self.replace([*read_json(self.path, []), item])
-
-    def remove(self, item):
-        self.replace(other for other in read_json(self.path, []) if other != item)
 
 
 def copy_songs(to_copy, music_folders, player_folder, report=lambda name, done, total: None):
