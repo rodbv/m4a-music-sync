@@ -1,86 +1,14 @@
-"""Run the downloads and copies in a second thread and keep the view model current."""
+"""Start the work that the user asks for and keep the view model current."""
 
 import shutil
-import subprocess
-import threading
 
-from PySide6.QtCore import QObject, QThread, QTimer, Signal
+from PySide6.QtCore import QObject, QTimer
 
-from m4a_music_sync.drives import EjectFailed, eject
 from m4a_music_sync.links import video_link
 from m4a_music_sync.states import Stage, State
-from m4a_music_sync.youtube import DownloadFailed
+from m4a_music_sync.window.workers import EjectWorker, SearchWorker, SyncWorker
 
 PREPARING = "Preparando..."
-
-
-class Worker(QThread):
-    song = Signal(str, object, str, float)
-    stage = Signal(str, float, float)
-    copy_started = Signal()
-    copied = Signal(str, float, float)
-    copy_finished = Signal()
-    summary = Signal(object)
-    found = Signal(object)
-    ejected = Signal()
-    error = Signal(str)
-
-    def __init__(self, session, link=None, words=None, player_to_eject=None):
-        """With words, only search. Without words or a link, only copy the waiting songs."""
-        super().__init__()
-        self.session, self.link, self.words = session, link, words
-        self.player_to_eject = player_to_eject
-        self.cancel = threading.Event()
-        self.keep_for_later = threading.Event()  # Set when the window closes.
-        self.copying = False
-
-    def run(self):
-        try:
-            if self.player_to_eject:
-                eject(self.player_to_eject)
-                self.ejected.emit()
-                return
-            if self.words:
-                self.found.emit(self.session.search(self.words))
-                return
-            if self.link:
-                self.download()
-            self.copy()
-        except DownloadFailed:
-            self.error.emit(
-                "A busca falhou. A internet está funcionando?"
-                if self.words
-                else "Não consegui abrir esse link. Ele existe e não é privado?"
-            )
-        except EjectFailed:
-            self.error.emit("Não consegui ejetar. Feche os programas que usam o player")
-        except (OSError, subprocess.SubprocessError) as error:
-            self.error.emit(f"Parou por um erro: {error}")
-
-    def download(self):
-        result = self.session.download(
-            self.link,
-            report=lambda stage, _, done, total: self.stage.emit(stage, done, total),
-            on_song=lambda video_id, song, state, fraction=0.0: self.song.emit(
-                video_id, song, state, fraction
-            ),
-            cancelled=self.cancel.is_set,
-        )
-        self.summary.emit(result)
-
-    def copy(self):
-        player = self.session.player()
-        if not player or not (self.session.to_copy.items or self.link):
-            return
-        # First the flag, then the question: `close` does the same in the opposite order.
-        self.copying = True
-        if self.keep_for_later.is_set():
-            self.copying = False
-            return
-        self.copy_started.emit()
-        # The byte counts can be larger than a 32-bit integer, so the signal uses floats.
-        self.session.copy(player, lambda *progress: self.copied.emit(*progress))
-        self.copy_finished.emit()
 
 
 class Controller(QObject):
@@ -120,7 +48,9 @@ class Controller(QObject):
         """Show the songs that YouTube finds. The user then clicks the right one."""
         if not self.view.running:
             self.view.start_run()
-            self.run(Worker(self.session, words=words), "Procurando...")
+            worker = SearchWorker(self.session, words)
+            worker.found.connect(self.on_found)
+            self.run(worker, "Procurando...")
 
     def start(self, link=None, keep_songs=False):
         if self.view.running:
@@ -129,7 +59,15 @@ class Controller(QObject):
             self.view.start_run(keep_songs)
             self.served_player = None
         # A copy that follows a stopped download keeps the message of the error.
-        self.run(Worker(self.session, link), PREPARING if link else self.view.notice)
+        notice = PREPARING if link else self.view.notice
+        worker = SyncWorker(self.session, link)
+        worker.song.connect(self.on_song)
+        worker.stage.connect(self.on_stage)
+        worker.summary.connect(self.on_summary)
+        worker.copy_started.connect(self.on_copy_started)
+        worker.copied.connect(self.on_copied)
+        worker.copy_finished.connect(self.on_copy_finished)
+        self.run(worker, notice)
 
     def add(self, video_id):
         """Download a search result now, or after the songs that the user chose before."""
@@ -145,21 +83,17 @@ class Controller(QObject):
         player = self.session.player()
         if player and not self.view.running:
             self.view.ejecting = True
-            self.run(Worker(self.session, player_to_eject=player), "Ejetando...")
+            worker = EjectWorker(self.session, player)
+            worker.ejected.connect(self.on_ejected)
+            self.run(worker, "Ejetando...")
 
-    def run(self, worker, notice=""):
+    def run(self, worker, notice):
+        """Start a worker. Its signals must go to methods of this object, which run in the thread
+        of the window. Methods of the view model would run in the thread of the worker.
+        """
         self.view.notice = notice
         self.view.running = True
         self.worker = worker
-        # Methods of this object run in the window's thread. Those of the view model would not.
-        worker.song.connect(self.on_song)
-        worker.stage.connect(self.on_stage)
-        worker.copied.connect(self.on_copied)
-        worker.copy_started.connect(self.on_copy_started)
-        worker.copy_finished.connect(self.on_copy_finished)
-        worker.summary.connect(self.on_summary)
-        worker.found.connect(self.on_found)
-        worker.ejected.connect(self.on_ejected)
         worker.error.connect(self.on_error)
         worker.finished.connect(self.on_finished)
         worker.start()
@@ -173,22 +107,12 @@ class Controller(QObject):
 
     def close(self):
         """Stop the work. Return False during a copy, which must not stop in the middle."""
-        worker = self.worker
-        if not worker or not worker.isRunning():
-            self.stop_for_good()
-            return True
-        worker.keep_for_later.set()
-        if worker.copying:
-            worker.keep_for_later.clear()
+        if self.worker and self.worker.isRunning() and not self.worker.stop():
             return False
-        worker.cancel.set()
-        self.stop_for_good()
-        return True
-
-    def stop_for_good(self):
         self.closed = True
         self.watch.stop()
         self.queue.clear()
+        return True
 
     def on_song(self, video_id, song, state, fraction):
         self.view.update_song(video_id, song, state, fraction)

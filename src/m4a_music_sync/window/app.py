@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QStackedWidget
 
 from m4a_music_sync.links import clean_link, words_to_search
 from m4a_music_sync.session import Session
-from m4a_music_sync.settings import BrokenSettings, Settings, settings_folder
+from m4a_music_sync.settings import BrokenSettings, Settings, settings_file, settings_folder
 from m4a_music_sync.single import ALREADY_OPEN, lock
 from m4a_music_sync.states import SoundState
 from m4a_music_sync.window.controller import Controller
@@ -29,10 +29,11 @@ class Window(QStackedWidget):
         super().__init__()
         self.setWindowTitle("m4a-music-sync")
         self.setMinimumSize(1000, 720)
-        self.settings, self.settings_path = settings, Path(folder) / "settings.json"
+        session = Session(settings, folder)
+        self.settings, self.settings_path = settings, session.settings_path
         self.view = ViewModel()
-        self.controller = Controller(Session(settings, folder), self.view, self)
-        self.sound = Sound(self.controller.session, self.view, self)
+        self.controller = Controller(session, self.view, self)
+        self.sound = Sound(session, self.view, self)
         self.sound.problem.connect(self.show_notice)
         covers = Covers(self)
         self.skins = {key: skin(self.view, covers) for key, skin in SKINS.items()}
@@ -146,7 +147,7 @@ def main():
         QMessageBox.critical(None, "m4a-music-sync", ALREADY_OPEN)
         sys.exit(1)
     try:
-        settings = Settings.load(args.settings_folder / "settings.json")
+        settings = Settings.load(settings_file(args.settings_folder))
     except BrokenSettings as error:
         QMessageBox.critical(None, "m4a-music-sync", str(error))
         sys.exit(1)

@@ -6,6 +6,7 @@ from pathlib import Path
 from m4a_music_sync.library import find_song, songs_in
 from m4a_music_sync.naming import song_keys
 from m4a_music_sync.player import copy_songs, find_player
+from m4a_music_sync.settings import settings_file
 from m4a_music_sync.song import from_youtube, improve_with_deezer, with_clean_names
 from m4a_music_sync.storage import JsonList, VideoHistory
 from m4a_music_sync.sync import sync
@@ -18,7 +19,7 @@ def preview(video):
 
 class Session:
     def __init__(self, settings, folder):
-        self.settings, self.settings_path = settings, Path(folder) / "settings.json"
+        self.settings, self.settings_path = settings, settings_file(folder)
         self.to_copy = JsonList(Path(folder) / "to-copy.json")
         self.history = VideoHistory(Path(folder) / "history.json")
         # The last songs seen on the player, to find repeated songs when it is not connected.

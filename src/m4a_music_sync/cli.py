@@ -10,7 +10,7 @@ from m4a_music_sync.folders import pick_folder
 from m4a_music_sync.links import clean_link, clean_playlist_link
 from m4a_music_sync.screen import Timeline
 from m4a_music_sync.session import Session
-from m4a_music_sync.settings import BrokenSettings, Settings, settings_folder
+from m4a_music_sync.settings import BrokenSettings, Settings, settings_file, settings_folder
 from m4a_music_sync.single import ALREADY_OPEN, lock
 from m4a_music_sync.states import Stage
 from m4a_music_sync.youtube import DownloadFailed
@@ -117,7 +117,7 @@ def main():
         sys.exit(NOT_A_LINK)
     if not (this_program := lock(args.settings_folder)):
         sys.exit(ALREADY_OPEN)
-    settings_path = args.settings_folder / "settings.json"
+    settings_path = settings_file(args.settings_folder)
     try:
         settings = Settings.load(settings_path)
     except BrokenSettings as error:

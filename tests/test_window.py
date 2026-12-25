@@ -608,7 +608,7 @@ def test_eject_button_ejects_and_says_to_take_the_cable_out(window, tmp_path, mo
     def eject(player):
         player.rename(tmp_path / "away")
 
-    monkeypatch.setattr("m4a_music_sync.window.controller.eject", eject)
+    monkeypatch.setattr("m4a_music_sync.window.workers.eject", eject)
     window.use_skin(skin)
     window.show()
     QTest.mouseClick(window.currentWidget().eject_button, Qt.MouseButton.LeftButton)
@@ -623,7 +623,7 @@ def test_eject_failed_shows_a_message_and_the_player_stays_connected(window, mon
     def eject(player):
         raise EjectFailed("busy")
 
-    monkeypatch.setattr("m4a_music_sync.window.controller.eject", eject)
+    monkeypatch.setattr("m4a_music_sync.window.workers.eject", eject)
     window.controller.eject()
     wait(window)
     assert "Não consegui ejetar" in window.view.notice

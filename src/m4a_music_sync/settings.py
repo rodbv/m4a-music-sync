@@ -19,6 +19,10 @@ def settings_folder():
     return base / "m4a-music-sync"
 
 
+def settings_file(folder):
+    return Path(folder) / "settings.json"
+
+
 class BrokenSettings(Exception):
     pass
 
