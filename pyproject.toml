@@ -1,6 +1,6 @@
 [project]
 name = "m4a-music-sync"
-version = "0.1.0"
+version = "0.2.0"
 description = "Download songs from YouTube links and playlists as tagged m4a files for a portable player"
 readme = "README.md"
 license = "MIT"
