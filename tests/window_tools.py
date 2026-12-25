@@ -8,13 +8,12 @@ from m4a_music_sync.song import Song
 from m4a_music_sync.sync import Result
 
 SONG = Song("Coda", "Great Days", "Great Days", track=1)
-LINK = "https://youtu.be/uz9NT98_ulk"
 
 
 def fake_download(window, tmp_path, states=("waiting", "downloading", "ready")):
-    def download(link, report, on_song, cancelled):
+    def download(video_id, report, on_song, cancelled):
         for state in states:
-            on_song("abc", SONG, state)
+            on_song(video_id, SONG, state)
         file = tmp_path / "pc" / SONG.path
         file.parent.mkdir(parents=True)
         file.write_text("audio")
@@ -24,8 +23,8 @@ def fake_download(window, tmp_path, states=("waiting", "downloading", "ready")):
     window.controller.session.download = download
 
 
-def run(window, link=LINK):
-    window.start(link)
+def run(window):
+    window.controller.add("abc")
     loop = QEventLoop()
     window.controller.worker.finished.connect(lambda: QTimer.singleShot(0, loop.quit))
     QTimer.singleShot(5000, loop.quit)
@@ -37,6 +36,14 @@ def wait(window):
     window.controller.wait()
     for _ in range(3):
         QApplication.processEvents()
+
+
+def unplug(window, tmp_path):
+    """Take the player away. Windows refuses this while the count of the songs reads the folder."""
+    for _ in range(3):
+        wait(window)
+    (tmp_path / "player").rename(tmp_path / "away")
+    window.controller.look_for_player()
 
 
 def wait_for_search(window):

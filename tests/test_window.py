@@ -4,7 +4,7 @@ from collections import namedtuple
 
 import pytest
 from PySide6.QtWidgets import QApplication, QMessageBox
-from window_tools import LINK, SONG, fake_download, run, wait
+from window_tools import SONG, fake_download, run, unplug, wait
 
 from m4a_music_sync.drives import EjectFailed
 from m4a_music_sync.library import count_songs
@@ -25,8 +25,7 @@ def test_download_is_copied_and_the_player_can_be_ejected(window, tmp_path):
 
 def test_copy_after_the_connection_says_how_many_songs(window, tmp_path):
     controller, view = window.controller, window.view
-    (tmp_path / "player").rename(tmp_path / "away")
-    controller.look_for_player()
+    unplug(window, tmp_path)
     for name in ("One", "Two", "Three"):
         path = tmp_path / "pc" / f"{name}.m4a"
         path.parent.mkdir(exist_ok=True)
@@ -57,8 +56,7 @@ def test_failed_copy_does_not_allow_to_eject(window, tmp_path, monkeypatch):
 
 
 def test_waiting_songs_are_copied_when_the_player_is_connected(window, tmp_path):
-    (tmp_path / "player").rename(tmp_path / "away")
-    window.controller.look_for_player()
+    unplug(window, tmp_path)
     fake_download(window, tmp_path)
     run(window)
     assert window.view.player[:1] == ("CONECTE O PLAYER",)
@@ -70,15 +68,6 @@ def test_waiting_songs_are_copied_when_the_player_is_connected(window, tmp_path)
     assert (tmp_path / "player" / SONG.path).exists()
 
 
-def test_download_failed_for_the_link_shows_a_message(window):
-    def download(*_, **__):
-        raise DownloadFailed("private")
-
-    window.controller.session.download = download
-    run(window)
-    assert "Não consegui abrir" in window.view.notice
-
-
 def test_copy_does_not_change_a_result_with_the_same_file(window):
     window.view.show_result("abc", "live version", SONG)
     window.view.update_song("def", SONG, "ready")
@@ -87,11 +76,11 @@ def test_copy_does_not_change_a_result_with_the_same_file(window):
 
 
 def test_songs_clicked_during_a_download_wait_in_a_queue(window):
-    links = []
+    asked = []
 
-    def download(link, on_song, **_):
-        links.append(link[-3:])
-        on_song(link[-3:], None, "failed")
+    def download(video_id, on_song, **_):
+        asked.append(video_id)
+        on_song(video_id, None, "failed")
         return Result(failed=["x"])
 
     window.controller.session.download = download
@@ -101,13 +90,13 @@ def test_songs_clicked_during_a_download_wait_in_a_queue(window):
     assert [track.state for track in window.view.tracks][1:] == ["waiting", "waiting"]
     for _ in range(3):
         wait(window)
-    assert links == ["abc", "def", "ghi"]
+    assert asked == ["abc", "def", "ghi"]
     assert not window.view.running
 
 
 def test_stop_returns_the_queue_to_the_results(window):
     window.view.update_song("def", SONG, "found")
-    window.controller.session.download = lambda link, cancelled, **_: (
+    window.controller.session.download = lambda video_id, cancelled, **_: (
         window.controller.worker.cancel.wait(5) and Result()
     )
     window.controller.add("abc")
@@ -120,7 +109,7 @@ def test_stop_returns_the_queue_to_the_results(window):
 
 def test_search_without_results_says_so(window):
     window.controller.session.search = lambda words: []
-    window.start("zzzz")
+    window.search("zzzz")
     wait(window)
     assert window.view.notice == "Não achei essa música. Tente no YouTube"
 
@@ -130,16 +119,10 @@ def test_download_failed_in_a_search_shows_a_message(window):
         raise DownloadFailed("no network")
 
     window.controller.session.search = search
-    window.start("great days")
+    window.search("great days")
     wait(window)
     assert "A busca falhou" in window.view.notice
     assert not window.view.running
-
-
-def test_link_to_another_site_starts_nothing(window):
-    window.start("https://open.spotify.com/track/1")
-    assert not window.view.running
-    assert "não é do YouTube" in window.view.notice
 
 
 def test_songs_waiting_from_another_day_appear_in_the_list_during_the_copy():
@@ -157,7 +140,7 @@ def test_result_already_in_the_history_becomes_repeated(window):
 
 
 def test_youtube_block_returns_the_songs_to_the_results(window):
-    def download(link, on_song, **_):
+    def download(video_id, on_song, **_):
         on_song("abc", SONG, "downloading", 0.5)
         return Result(blocked=True)
 
@@ -171,8 +154,7 @@ def test_youtube_block_returns_the_songs_to_the_results(window):
 
 
 def test_player_connected_during_a_download_is_shown(window, tmp_path):
-    (tmp_path / "player").rename(tmp_path / "away")
-    window.controller.look_for_player()
+    unplug(window, tmp_path)
     window.view.running = True
     (tmp_path / "away").rename(tmp_path / "player")
     window.controller.look_for_player()
@@ -183,7 +165,7 @@ def test_player_connected_during_a_download_is_shown(window, tmp_path):
 def test_close_during_a_download_leaves_the_copy_for_later(window, tmp_path):
     release = threading.Event()
 
-    def download(link, cancelled, **_):
+    def download(video_id, cancelled, **_):
         release.wait(5)
         file = tmp_path / "pc" / SONG.path
         file.parent.mkdir(parents=True)
@@ -192,7 +174,7 @@ def test_close_during_a_download_leaves_the_copy_for_later(window, tmp_path):
         return Result(new=[SONG.name])
 
     window.controller.session.download = download
-    window.start(LINK)
+    window.controller.add("abc")
     threading.Timer(0.2, release.set).start()
     assert window.close()
     for _ in range(3):
@@ -212,9 +194,9 @@ def test_close_during_a_copy_is_refused(window, monkeypatch):
 
     warnings = []
     monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args[-1]))
-    window.controller.session.download = lambda link, **_: Result()
+    window.controller.session.download = lambda video_id, **_: Result()
     window.controller.session.copy = copy
-    window.start(LINK)
+    window.controller.add("abc")
     started.wait(5)
     assert not window.close()
     release.set()
@@ -227,7 +209,7 @@ def test_song_saved_before_an_error_is_copied_to_a_player_that_had_a_copy(window
     run(window)
     other = "Batta/Chase/01 - Chase.m4a"
 
-    def download(link, **_):
+    def download(video_id, **_):
         file = tmp_path / "pc" / other
         file.parent.mkdir(parents=True)
         file.write_text("audio")
@@ -235,7 +217,7 @@ def test_song_saved_before_an_error_is_copied_to_a_player_that_had_a_copy(window
         raise OSError("disk problem")
 
     window.controller.session.download = download
-    window.start(LINK)
+    window.controller.add("abc")
     for _ in range(2):
         wait(window)
     assert (tmp_path / "player" / other).exists()
@@ -251,8 +233,7 @@ def test_copy_error_disappears_when_the_next_copy_succeeds(window, tmp_path, mon
         broken.setattr("os.fsync", full)
         run(window)
     assert "No space" in window.view.notice
-    (tmp_path / "player").rename(tmp_path / "away")
-    window.controller.look_for_player()
+    unplug(window, tmp_path)
     (tmp_path / "away").rename(tmp_path / "player")
     window.controller.look_for_player()
     wait(window)
@@ -282,8 +263,7 @@ def test_free_space_changes_after_a_copy_and_disappears_without_the_player(
     fake_download(window, tmp_path)
     run(window)
     assert window.view.free_space == "8,0 GB livres (25%)"
-    (tmp_path / "player").rename(tmp_path / "away")
-    window.controller.look_for_player()
+    unplug(window, tmp_path)
     assert window.view.free_space == ""
 
 
@@ -301,8 +281,7 @@ def test_song_count_includes_other_formats_and_grows_after_a_copy(window, tmp_pa
     for _ in range(3):
         wait(window)
     assert window.view.storage[0] == "3 músicas"
-    (tmp_path / "player").rename(tmp_path / "away")
-    window.controller.look_for_player()
+    unplug(window, tmp_path)
     assert window.view.storage == []
 
 
@@ -364,6 +343,6 @@ def test_failure_of_youtube_music_is_said_with_the_results(window):
         return [("abc", "Great Days", SONG)]
 
     session.search = search
-    window.start("great days")
+    window.search("great days")
     wait(window)
     assert "O YT Music falhou" in window.view.notice

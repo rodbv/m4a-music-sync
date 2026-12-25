@@ -6,25 +6,11 @@ from m4a_music_sync.drives import Drive
 from m4a_music_sync.window.options import Options
 
 
-@pytest.mark.parametrize(("folders_only", "visible"), [(True, False), (False, True)])
-def test_options_ask_for_the_playlist_only_after_the_first_run(window, folders_only, visible):
-    options = Options(window.settings, window, folders_only)
-    options.show()
-    assert options.playlist.isVisible() is visible
-    options.close()
-
-
-def test_first_run_keeps_a_playlist_saved_before(window, tmp_path):
-    window.settings.playlist = "https://www.youtube.com/playlist?list=PL1"
-    Options(window.settings, window, folders_only=True).accept()
-    assert window.settings.playlist == "https://www.youtube.com/playlist?list=PL1"
-
-
 def test_first_run_chooses_the_drive_that_is_connected_later(window, monkeypatch):
     drives = []
     monkeypatch.setattr("m4a_music_sync.window.options.usb_drives", lambda: list(drives))
     window.settings.player_folder = ""
-    options = Options(window.settings, window, folders_only=True)
+    options = Options(window.settings, window, first_run=True)
     assert options.player.text() == ""
     drives.append(Drive("M2", Path("/run/media/kid/M2/Music"), 31))
     options.look_for_drives()
@@ -35,7 +21,7 @@ def test_with_two_drives_the_user_presses_the_button_of_the_player(window, monke
     drives = [Drive("BACKUP", Path("/media/a"), 64), Drive("M2", Path("/media/b/Music"), 31)]
     monkeypatch.setattr("m4a_music_sync.window.options.usb_drives", lambda: drives)
     window.settings.player_folder = ""
-    options = Options(window.settings, window, folders_only=True)
+    options = Options(window.settings, window, first_run=True)
     assert options.player.text() == ""
     button = options.drive_buttons.itemAt(1).widget()
     assert button.text() == "Usar M2 (31 GB)"

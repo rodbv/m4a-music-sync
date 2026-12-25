@@ -13,8 +13,8 @@ os.environ["PATH"] = f"{TOOLS}{os.pathsep}{os.environ.get('PATH', '')}"
 from m4a_music_sync.window import app  # noqa: E402
 
 
-def self_check(report, link=None):
-    """Prove that the package is complete. With a link, also download it."""
+def self_check(report, video_id=None):
+    """Prove that the package is complete. With the id of a video, also download it."""
     import shutil
     import subprocess
 
@@ -47,8 +47,8 @@ def self_check(report, link=None):
             window.use_skin(skin)
             assert not window.grab().isNull()
         report.write("the window opens\n")
-        if link:
-            result = window.controller.session.download(link)
+        if video_id:
+            result = window.controller.session.download(video_id)
             files = [file.name for file in Path(folder).rglob("*.m4a")]
             report.write(f"new: {result.new}, failed: {result.failed}, files: {files}\n")
             assert files, "the download failed"

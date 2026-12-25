@@ -33,9 +33,9 @@ def fill(view):
     for track in view.tracks:
         track.cover_url = ""
     view.running = True
-    view.update_stage("search", 1, 1)
-    view.update_stage("download", 2.6, 4)
-    view.update_stage("process", 2, 4)
+    view.update_stage("search", 1)
+    view.update_stage("download", 0.65)
+    view.update_stage("process", 0.5)
 
 
 def main():

@@ -2,9 +2,9 @@ import pytest
 
 from m4a_music_sync import session as session_module
 from m4a_music_sync.session import Session
-from m4a_music_sync.settings import VIDEOS, Settings
+from m4a_music_sync.settings import Settings
 from m4a_music_sync.song import from_youtube
-from m4a_music_sync.youtube import DownloadFailed, YouTube
+from m4a_music_sync.youtube import DownloadFailed, Playlist, YouTube
 
 
 def video(name, seconds, title="Great Days"):
@@ -92,7 +92,7 @@ def ids(results):
 
 def test_search_uses_the_place_of_the_settings(session):
     assert ids(session.search("x")) == ["song"]
-    session.settings.search_in = VIDEOS
+    session.settings.search_in = "videos"
     assert ids(session.search("x")) == ["cover"]
 
 
@@ -103,6 +103,34 @@ def test_search_uses_the_videos_when_youtube_music_fails(session, monkeypatch):
     monkeypatch.setattr(YouTube, "songs", fail)
     assert ids(session.search("x")) == ["cover"]
     assert session.music_failed
-    session.settings.search_in = VIDEOS
+    session.settings.search_in = "videos"
     session.search("x")
     assert not session.music_failed
+
+
+def test_playlists_and_albums_come_in_turns_with_the_id_that_opens_them(monkeypatch):
+    cover = [
+        {"url": "small", "width": 60},
+        {"url": "good", "width": 226},
+        {"url": "big", "width": 544},
+    ]
+    playlist = {"resultType": "playlist", "title": "Openings", "author": "Kid"}
+    album = {"resultType": "album", "title": "Alpha", "artists": [{"name": "C418"}]}
+    found = {
+        "playlists": [
+            playlist | {"browseId": "VLPL1", "thumbnails": cover},
+            playlist | {"browseId": "VLPL2", "thumbnails": []},
+        ],
+        "albums": [album | {"playlistId": "OL1", "thumbnails": cover}],
+    }
+
+    class Music:
+        def search(self, words, filter, limit):  # noqa: A002
+            return found[filter]
+
+    monkeypatch.setattr("m4a_music_sync.youtube.YTMusic", Music)
+    assert YouTube().playlists("x") == [
+        Playlist("PL1", "Openings", "Playlist · Kid", "good"),
+        Playlist("OL1", "Alpha", "Álbum · C418", "good"),
+        Playlist("PL2", "Openings", "Playlist · Kid"),
+    ]

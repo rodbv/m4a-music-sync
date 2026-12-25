@@ -9,7 +9,6 @@ from PySide6.QtCore import QLoggingCategory, QPoint, QTimer
 from PySide6.QtGui import QFontDatabase, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QStackedWidget
 
-from m4a_music_sync.links import clean_link, words_to_search
 from m4a_music_sync.session import Session
 from m4a_music_sync.settings import BrokenSettings, Settings, settings_file, settings_folder
 from m4a_music_sync.single import ALREADY_OPEN, lock
@@ -42,11 +41,11 @@ class Window(QStackedWidget):
         self.skins = {key: skin(self.view, covers) for key, skin in SKINS.items()}
         for skin in self.skins.values():
             self.addWidget(skin)
-            skin.start.connect(self.start)
+            skin.search.connect(self.search)
+            skin.open_playlist.connect(self.controller.open_playlist)
             skin.download.connect(self.controller.add)
             skin.download_all.connect(self.controller.add_all)
             skin.switch_search.connect(self.controller.switch_search)
-            skin.start_playlist.connect(self.start_playlist)
             skin.stop.connect(self.controller.cancel)
             skin.control.connect(self.sound.use)
             skin.select.connect(self.view.select)
@@ -71,11 +70,11 @@ class Window(QStackedWidget):
         self.view.notice = text
 
     def use_skin(self, key):
-        """Change the look. The text in the link field and the work continue."""
-        link = self.currentWidget().link.text()
+        """Change the look. The words of the search and the work continue."""
+        words = self.currentWidget().words.text()
         self.settings.skin = key
         self.setCurrentWidget(self.skins[key])
-        self.currentWidget().link.setText(link)
+        self.currentWidget().words.setText(words)
         self.currentWidget().refresh()
 
     def use_next_skin(self):
@@ -94,28 +93,15 @@ class Window(QStackedWidget):
             self.use_skin(chosen.data())
             self.settings.save(self.settings_path)
 
-    def start(self, text):
-        if link := clean_link(text):
-            self.controller.open_link(link)
-            self.currentWidget().link.clear()
-        elif words := words_to_search(text):
-            self.controller.search(words)
-            self.currentWidget().link.selectAll()
-        else:
-            self.view.notice = "Esse link não é do YouTube. Digite o nome da música"
-
-    def start_playlist(self):
-        if not self.settings.playlist:
-            self.open_options()
-        if self.settings.playlist:
-            self.controller.download_link(self.settings.playlist)
+    def search(self, words):
+        self.controller.search(words)
+        self.currentWidget().words.selectAll()
 
     def choose_folders(self):
-        """The first run needs only the folders. The playlist can wait."""
-        self.open_options(folders_only=True)
+        self.open_options(first_run=True)
 
-    def open_options(self, folders_only=False):
-        if Options(self.settings, self, folders_only).exec():
+    def open_options(self, first_run=False):
+        if Options(self.settings, self, first_run).exec():
             self.settings.save(self.settings_path)
             self.controller.look_for_player()
 

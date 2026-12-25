@@ -7,7 +7,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from PySide6.QtWidgets import QApplication
-from window_tools import SONG
+from window_tools import SONG, wait
 
 from m4a_music_sync.settings import Settings
 from m4a_music_sync.window.app import Window, load_fonts
@@ -27,6 +27,9 @@ def window(app, tmp_path):
     window = Window(settings, tmp_path)
     window.view.update_song = without_cover(window.view.update_song, window.view)
     yield window
+    # A copy at work would open a warning, which stops the tests.
+    for _ in range(3):
+        wait(window)
     window.close()
 
 

@@ -1,4 +1,4 @@
-"""One user's songs, lists and player: what the terminal and the window share."""
+"""One user's songs, lists and player: all the work that the window asks for."""
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -6,8 +6,9 @@ from pathlib import Path
 from m4a_music_sync.library import find_song, songs_in
 from m4a_music_sync.naming import song_keys
 from m4a_music_sync.player import copy_songs, find_player
-from m4a_music_sync.settings import SONGS, settings_file
+from m4a_music_sync.settings import settings_file
 from m4a_music_sync.song import from_youtube, improve_with_deezer, with_clean_names
+from m4a_music_sync.states import SearchIn
 from m4a_music_sync.storage import JsonList, VideoHistory
 from m4a_music_sync.sync import sync
 from m4a_music_sync.youtube import DownloadFailed, YouTube
@@ -44,20 +45,23 @@ class Session:
     def _find(self, words):
         youtube = YouTube(self.settings.browser)
         self.music_failed = False
-        if self.settings.search_in == SONGS:
+        if self.settings.search_in == SearchIn.SONGS:
             try:
                 return youtube.songs(words)
             except DownloadFailed:
                 self.music_failed = True
         return youtube.search(words)
 
-    def playlist(self, link):
+    def playlists(self, words):
+        return YouTube(self.settings.browser).playlists(words)
+
+    def playlist(self, playlist_id):
         """The songs, as in `search`, and the ids of the ones that the user already has.
 
         The names are those of YouTube. A long playlist would need too many requests to
         Deezer, and the download asks Deezer anyway.
         """
-        videos = YouTube(self.settings.browser).videos(link)
+        videos = YouTube(self.settings.browser).playlist(playlist_id)
         # A private or deleted video stays in the playlist without a duration.
         songs = [
             (video["id"], video["title"], with_clean_names(from_youtube(video)))
@@ -80,8 +84,8 @@ class Session:
         """Address of the sound on YouTube, to play it without a download."""
         return YouTube(self.settings.browser).info(video_id)["url"]
 
-    def download(self, link, **events):
-        """Download the new songs of a link. `events` are the callbacks of `sync`."""
+    def download(self, video_id, **events):
+        """Download the song of a video, if it is new. `events` are the callbacks of `sync`."""
         if not self.settings.music_folder:
             # The user can choose another folder later, and the songs of this one must stay known.
             self.settings.music_folder = str(self.settings.music_path)
@@ -89,7 +93,7 @@ class Session:
         if player := self.player():
             self.on_player.replace(sorted(songs_in(player)))
         return sync(
-            link,
+            video_id,
             YouTube(self.settings.browser),
             self.settings.music_path,
             self.history,

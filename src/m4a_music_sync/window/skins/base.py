@@ -1,14 +1,16 @@
-"""What all skins share: the fields, the buttons, the scrolling song list and drawing helpers."""
+"""What all skins share: the place of everything, the controls, the song list and drawing helpers.
+
+A skin chooses colors, fonts and shapes. The positions are the same in all of them.
+"""
 
 from PySide6.QtCore import QPointF, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPolygonF
 from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QScrollArea, QWidget
 
-from m4a_music_sync.links import clean_link, video_id_in
-from m4a_music_sync.states import State
+from m4a_music_sync.states import STAGES, SearchIn, State
 from m4a_music_sync.updates import current_version
 from m4a_music_sync.window.skins.wheel import control_at
-from m4a_music_sync.window.view_model import ORDERS
+from m4a_music_sync.window.view_model import ORDERS, SEARCHES
 
 Black = QFont.Weight.Black
 Bold = QFont.Weight.Bold
@@ -17,6 +19,13 @@ Normal = QFont.Weight.Normal
 CENTER = Qt.AlignmentFlag.AlignCenter
 LEFT = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
 RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+
+EDGE = 24  # Free space on the sides of the window.
+LIST_LEFT = 348  # Start of the column of the search and the list, beside the player.
+STAGES_TOP, STAGES_HEIGHT = 108, 34
+TOOLS_TOP = 152
+LIST_TOP = 190
+STATUS_HEIGHT = 76
 
 
 def font(size, weight=Normal, italic=False, family="Fira Sans"):
@@ -60,11 +69,20 @@ def smooth(p):
 
 
 HELP = (
-    "1. Digite o nome de uma música ou cole um link do YouTube",
+    "1. Digite o nome de uma música e aperte BUSCAR",
     "2. Clique em uma música e aperte o play do player para ouvir",
     "3. Aperte BAIXAR nas músicas que você quer",
     "4. Conecte o player: as músicas vão para ele sozinhas",
+    "Quer várias de uma vez? Aperte PLAYLISTS e busque uma",
 )
+
+
+PLACES = {
+    SearchIn.SONGS: "Só músicas publicadas",
+    SearchIn.VIDEOS: "Tudo, com covers e versões de fãs",
+    SearchIn.PLAYLISTS: "Playlists e álbuns",
+}
+SONG_HEIGHT = 58
 
 
 class SongList(QWidget):
@@ -76,22 +94,20 @@ class SongList(QWidget):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def fit(self, width):
-        rows = -(-len(self.skin.view.tracks) // self.skin.columns)
-        height = rows * self.skin.song_height or self.skin.scroll.height()
+        height = len(self.skin.view.tracks) * SONG_HEIGHT or self.skin.scroll.height()
         self.setFixedSize(width, height)
 
     def area(self, index):
-        width = self.width() / self.skin.columns
-        row, column = divmod(index, self.skin.columns)
-        height = self.skin.song_height
-        return QRectF(column * width, row * height, width, height)
+        return QRectF(0, index * SONG_HEIGHT, self.width(), SONG_HEIGHT)
 
     def mousePressEvent(self, event):
         for index, track in enumerate(self.skin.view.tracks):
             area = self.area(index)
             if area.contains(event.position()):
                 button = self.skin.download_button(area)
-                if track.state == State.FOUND and button.contains(event.position()):
+                if track.state == State.PLAYLIST:
+                    self.skin.open_playlist.emit(track.video_id)
+                elif track.state == State.FOUND and button.contains(event.position()):
                     self.skin.download.emit(track.video_id)
                 else:
                     self.skin.select.emit(track)
@@ -117,20 +133,22 @@ class Skin(QWidget):
     """A look of the window. Subclasses place the controls and draw the view model."""
 
     name = ""
-    columns = 1
-    song_height = 60
+    title_font = font(17, Bold)
+    detail_font = font(14, Normal)
+    label_font = font(13, Bold)
+    status_font = font(32, Black, True)
     scroll_color = "#555566"
     message_color = "white"
+    detail_color = "#a9a9bd"
     capitals = False  # Of the text on the buttons.
-    version_align = RIGHT
 
-    start = Signal(str)
+    search = Signal(str)
+    open_playlist = Signal(str)
     download = Signal(str)
     download_all = Signal()
-    switch_search = Signal()
+    switch_search = Signal(str)
     select = Signal(object)
     control = Signal(str, float)  # Of the drawing of the player.
-    start_playlist = Signal()
     stop = Signal()
     choose_skin = Signal(QWidget)
     open_options = Signal()
@@ -141,24 +159,22 @@ class Skin(QWidget):
         self.view, self.covers = view, covers
         self.player_place = None  # Transform and body of the last drawing of the player.
         self.setMouseTracking(True)
-        self.link = QLineEdit(self)
-        self.link.setPlaceholderText("Nome da música ou link")
+        self.words = QLineEdit(self)
+        self.words.setPlaceholderText("Nome da música")
         self.go = QPushButton(self.case("Buscar"), self)
-        self.playlist = QPushButton(self.case("Baixar playlist"), self)
-        self.playlist.setToolTip("Baixa as músicas novas da playlist escolhida nas opções")
+        self.stop_button = QPushButton(self.case("Parar"), self)
+        self.stop_button.setObjectName("stop")
+        self.stop_button.hide()
         self.skins = QPushButton(self.case("Skins"), self)
         self.options = QPushButton(self.case("Opções"), self)
+        for button in (self.skins, self.options):
+            button.setObjectName("small")
         self.message = QLabel(self)
         self.version = QLabel(f"v{current_version()}", self)
         self.version.setObjectName("version")
-        self.version.setAlignment(self.version_align)
+        self.version.setAlignment(LEFT)
         self.version.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.kind = QPushButton(self)
-        self.kind.setObjectName("kind")
-        self.kind.setToolTip(
-            "YT Music: só músicas publicadas. YouTube: tudo, com covers e versões de fãs"
-        )
-        self.kind.clicked.connect(self.switch_search)
+        self.places = {place: self.place_button(place) for place in SEARCHES}
         self.order = QPushButton(self)
         self.order.setObjectName("order")
         self.order.setToolTip("Muda a ordem dos resultados da busca")
@@ -171,18 +187,18 @@ class Skin(QWidget):
         self.eject_button.clicked.connect(self.eject)
         for button in (
             self.go,
-            self.playlist,
+            self.stop_button,
             self.skins,
             self.options,
-            self.kind,
+            *self.places.values(),
             self.order,
             self.all,
             self.eject_button,
         ):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.link.returnPressed.connect(self.start_link)
-        self.go.clicked.connect(self.start_link)
-        self.playlist.clicked.connect(self.start_playlist_or_stop)
+        self.words.returnPressed.connect(self.search_words)
+        self.go.clicked.connect(self.search_words)
+        self.stop_button.clicked.connect(self.stop)
         self.skins.clicked.connect(lambda: self.choose_skin.emit(self.skins))
         self.options.clicked.connect(self.open_options)
 
@@ -209,15 +225,17 @@ class Skin(QWidget):
     def case(self, value):
         return value.upper() if self.capitals else value
 
-    def start_link(self):
-        if not self.view.searching and self.link.text().strip():
-            self.start.emit(self.link.text().strip())
+    def place_button(self, place):
+        button = QPushButton(self.case(SEARCHES[place]), self)
+        button.setObjectName("place")
+        button.setCheckable(True)
+        button.setToolTip(PLACES[place])
+        button.clicked.connect(lambda: self.switch_search.emit(place))
+        return button
 
-    def start_playlist_or_stop(self):
-        if self.view.running:
-            self.stop.emit()
-        else:
-            self.start_playlist.emit()
+    def search_words(self):
+        if not self.view.searching and self.words.text().strip():
+            self.search.emit(self.words.text().strip())
 
     def use_next_order(self):
         self.view.use_next_order()
@@ -225,20 +243,23 @@ class Skin(QWidget):
 
     def refresh(self):
         """Show the current state of the view model."""
-        link = clean_link(self.link.text())
-        action = "Buscar" if not link else "Baixar" if video_id_in(link) else "Abrir"
-        self.go.setText(self.case(action))
         self.message.setText(self.view.notice)
         self.go.setEnabled(not self.view.searching)
-        self.kind.setText(self.case("YT Music" if self.view.songs_only else "YouTube"))
-        self.kind.setEnabled(not self.view.searching)
+        for place, button in self.places.items():
+            button.setChecked(place == self.view.search_in)
+            button.setEnabled(not self.view.searching)
+        back = "‹ Voltar" if self.view.is_playlist else SEARCHES[SearchIn.PLAYLISTS]
+        self.places[SearchIn.PLAYLISTS].setText(self.case(back))
         results = self.view.results
         self.order.setText(self.case(ORDERS[self.view.order]))
         self.order.setVisible(len(results) > 1)
         self.all.setVisible(self.view.is_playlist and len(results) > 1)
         self.eject_button.setVisible(self.view.can_eject)
-        self.playlist.setText(self.case("Parar" if self.view.running else "Baixar playlist"))
-        self.playlist.setEnabled(not self.view.copying and not self.view.ejecting)
+        can_stop = self.view.running and not self.view.ejecting
+        if can_stop == self.stop_button.isHidden():
+            self.stop_button.setVisible(can_stop)
+            self.place(self.width(), self.height())
+        self.stop_button.setEnabled(not self.view.copying)
         self.options.setEnabled(not self.view.running)
         self.songs.fit(self.scroll.width() - 12)
         current = self.view.current
@@ -268,32 +289,108 @@ class Skin(QWidget):
 
     def resizeEvent(self, _):
         self.place(self.width(), self.height())
-        self.put(self.version, 24, self.height() - 17, self.width() - 48, 15)
+        self.put(self.version, EDGE, self.height() - STATUS_HEIGHT - 22, 80, 15)
         self.songs.fit(self.scroll.width() - 12)
 
-    def paintEvent(self, _):
-        p = QPainter(self)
-        smooth(p)
-        self.paint(p, self.width(), self.height())
+    def place(self, w, h):
+        """Set the position of the controls."""
+        right, row = w - EDGE, STAGES_TOP - 36
+        self.put(self.go, right - 110, 14, 110, 44)
+        end = right - 118
+        if not self.stop_button.isHidden():
+            self.put(self.stop_button, end - 100, 14, 100, 44)
+            end -= 108
+        self.put(self.words, LIST_LEFT, 14, end - LIST_LEFT, 44)
+        self.put(self.message, LIST_LEFT, row, right - LIST_LEFT - 200, 28)
+        self.put(self.skins, right - 188, row, 90, 28)
+        self.put(self.options, right - 90, row, 90, 28)
+        for number, button in enumerate(self.places.values()):
+            self.put(button, LIST_LEFT + number * 102, TOOLS_TOP, 98, 30)
+        self.put(self.all, right - 252, TOOLS_TOP, 130, 30)
+        self.put(self.order, right - 114, TOOLS_TOP, 114, 30)
+        self.put(self.scroll, LIST_LEFT, LIST_TOP, w - LIST_LEFT - 10, h - LIST_TOP - 88)
+        self.put(self.eject_button, 440, h - STATUS_HEIGHT + 18, 120, 40)
 
     @staticmethod
     def put(widget, x, y, w, h):
         widget.setGeometry(QRect(int(x), int(y), int(w), int(h)))
 
+    def paintEvent(self, _):
+        p = QPainter(self)
+        smooth(p)
+        w, h = self.width(), self.height()
+        self.paint_background(p, w, h)
+        width = (w - EDGE - LIST_LEFT - 3 * 8) / len(STAGES)
+        for number, (stage, name) in enumerate(STAGES.items()):
+            area = QRectF(LIST_LEFT + number * (width + 8), STAGES_TOP, width, STAGES_HEIGHT)
+            self.paint_stage(p, area, number + 1, name.upper(), self.view.stages[stage])
+        top = STAGES_TOP + 4
+        self.paint_player(p, QRectF(EDGE, top, 300, h - top - STATUS_HEIGHT - 20))
+        title, detail, mood = self.view.player
+        status = QRectF(0, h - STATUS_HEIGHT, w, STATUS_HEIGHT)
+        color = self.paint_status(p, status, mood)
+        text_in(p, status.adjusted(48, 0, -w * 0.4, 0), LEFT, title, self.status_font, color)
+        left = 440 if self.eject_button.isHidden() else 580
+        text_in(p, status.adjusted(left, 0, -EDGE, 0), RIGHT, detail, self.title_font, color)
+
+    @staticmethod
+    def download_button(area):
+        """The part of a search result that downloads it. The rest only selects the song."""
+        return QRectF(area.right() - 130, area.center().y() - 15, 118, 28)
+
+    def paint_song(self, p, index, track, area):
+        box = area.adjusted(1, 2, -1, -4)
+        self.paint_row(p, box, track)
+        middle, tag = box.center().y(), self.download_button(area)
+        number = QRectF(box.x() + 8, box.y(), 34, box.height())
+        self.paint_number(p, number, index + 1)
+        p.drawPixmap(
+            int(box.x() + 50), int(middle - 21), self.covers.get(track, 42, 0, track.faded)
+        )
+        left, right = box.x() + 104, tag.x() - 62
+        color = "#8a8a9c" if track.faded else "white"
+        title = QRectF(left, box.y() + 4, right - left, 24)
+        text_in(p, title, LEFT, self.case(track.title), self.title_font, color)
+        detail = QRectF(left, box.y() + 27, right - left, 20)
+        text_in(p, detail, LEFT, track.artist, self.detail_font, self.detail_color)
+        if track.duration:
+            time = f"{track.duration // 60}:{track.duration % 60:02d}"
+            duration = QRectF(right + 6, box.y(), 48, box.height())
+            text_in(p, duration, RIGHT, time, self.detail_font, self.detail_color)
+        back, front = self.tag_colors(track)
+        if back:
+            self.paint_tag(p, tag, back)
+        text_in(p, tag, CENTER, track.label().upper(), self.label_font, front)
+
+    # Each skin writes the methods below.
+
     def style_sheet(self):
         raise NotImplementedError
 
-    def place(self, w, h):
-        """Set the position of the controls."""
+    def paint_background(self, p, w, h):
         raise NotImplementedError
 
-    def paint(self, p, w, h):
-        """Draw everything except the controls and the songs."""
+    def paint_stage(self, p, area, number, name, done):
+        """`done` goes from 0 to 1."""
         raise NotImplementedError
 
-    def download_button(self, area):
-        """The part of a search result that downloads it. The rest only selects the song."""
+    def paint_player(self, p, area):
         raise NotImplementedError
 
-    def paint_song(self, p, index, track, area):
+    def paint_status(self, p, area, mood):
+        """Draw the bar behind the state of the player. Return the color of its text."""
+        raise NotImplementedError
+
+    def paint_row(self, p, box, track):
+        """Draw what is behind a song."""
+        raise NotImplementedError
+
+    def paint_number(self, p, area, number):
+        raise NotImplementedError
+
+    def paint_tag(self, p, area, color):
+        raise NotImplementedError
+
+    def tag_colors(self, track):
+        """Colors of the button or state of a song: behind the text (empty for none), and text."""
         raise NotImplementedError

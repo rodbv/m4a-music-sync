@@ -1,6 +1,6 @@
 [project]
 name = "m4a-music-sync"
-version = "0.3.1"
+version = "0.4.0"
 description = "Download songs from YouTube links and playlists as tagged m4a files for a portable player"
 readme = "README.md"
 license = "MIT"
@@ -9,13 +9,9 @@ requires-python = ">=3.12"
 dependencies = [
     "pyside6-addons>=6.12.1",
     "pyside6-essentials>=6.12.1",
-    "rich>=15.0.0",
     "yt-dlp[default]",
     "ytmusicapi>=1.12.5",
 ]
-
-[project.scripts]
-m4a-music-sync = "m4a_music_sync.cli:main"
 
 [project.gui-scripts]
 m4a-music-sync-window = "m4a_music_sync.window.app:main"

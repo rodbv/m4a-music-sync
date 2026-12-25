@@ -1,13 +1,15 @@
 """Everything that talks to YouTube, through yt-dlp."""
 
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from itertools import chain, zip_longest
 from pathlib import Path
 
 import yt_dlp
 from ytmusicapi import YTMusic
 
-from m4a_music_sync.links import video_id_in, video_link
-
 SHORTEST_SONG = 60  # Seconds.
+COVER_SIZE = 190  # Smallest width of the picture of a playlist.
 
 
 class DownloadFailed(Exception):
@@ -16,6 +18,16 @@ class DownloadFailed(Exception):
 
 class YouTubeBlocked(DownloadFailed):
     pass
+
+
+@dataclass(frozen=True)
+class Playlist:
+    """A playlist or an album."""
+
+    id: str
+    title: str
+    author: str
+    cover_url: str = ""
 
 
 class _Silent:
@@ -43,6 +55,38 @@ def _as_video(song):
     }
 
 
+def _as_playlist(found):
+    """A playlist or an album of YouTube Music. Both open as a playlist of YouTube."""
+    if found["resultType"] == "album":
+        artists = " / ".join(artist["name"] for artist in found["artists"])
+        playlist_id, author = found["playlistId"], f"Álbum · {artists}"
+    else:
+        playlist_id = found["browseId"].removeprefix("VL")
+        author = f"Playlist · {found['author']}"
+    covers = sorted(found["thumbnails"], key=lambda cover: cover["width"])
+    large = [cover for cover in covers if cover["width"] >= COVER_SIZE] or covers[-1:]
+    return Playlist(playlist_id, found["title"], author, large[0]["url"] if large else "")
+
+
+def _ask_youtube_music(kind, words, count):
+    try:
+        return YTMusic().search(words, filter=kind, limit=count)
+    except Exception as error:
+        # The library reads the pages of YouTube Music. When they change, any error can appear.
+        raise DownloadFailed(str(error)) from error
+
+
+def _convert(convert, found):
+    try:
+        return [convert(result) for result in found]
+    except (KeyError, TypeError, AttributeError) as error:
+        raise DownloadFailed(f"unknown format: {error!r}") from error
+
+
+def video_link(video_id):
+    return f"https://www.youtube.com/watch?v={video_id}"
+
+
 class YouTube:
     def __init__(self, browser=None):
         self.options = {
@@ -63,12 +107,20 @@ class YouTube:
             kind = YouTubeBlocked if "not a bot" in str(error) else DownloadFailed
             raise kind(str(error)) from error
 
-    def videos(self, url):
-        """The videos of a link, with the id and what YouTube lists about them."""
-        if video_id := video_id_in(url):
-            return [{"id": video_id}]
-        info = self._extract(url, extract_flat="in_playlist")
-        return list(info["entries"]) if "entries" in info else [info]
+    def playlist(self, playlist_id):
+        """The videos of a playlist or album, with what YouTube lists about them."""
+        link = f"https://www.youtube.com/playlist?list={playlist_id}"
+        return list(self._extract(link, extract_flat="in_playlist")["entries"])
+
+    def playlists(self, words, count=20):
+        """The best playlists and albums of YouTube Music, in turns."""
+        with ThreadPoolExecutor() as pool:
+            found = pool.map(
+                lambda kind: _ask_youtube_music(kind, words, count), ("playlists", "albums")
+            )
+            in_turns = chain.from_iterable(zip_longest(*found))
+        playlists = _convert(_as_playlist, [result for result in in_turns if result])
+        return [playlist for playlist in playlists if playlist.id][:count]
 
     def search(self, words, count=8):
         """The best results of YouTube, which accepts spelling mistakes."""
@@ -81,14 +133,8 @@ class YouTube:
 
         This has no covers of fans, clips or tutorials, only published songs.
         """
-        try:
-            found = YTMusic().search(words, filter="songs", limit=count)
-            videos = [_as_video(song) for song in found if song["videoId"]]
-        except Exception as error:
-            # The library reads the pages of YouTube Music. When they change, any error can
-            # appear, and the caller uses the other search.
-            raise DownloadFailed(str(error)) from error
-        return [video for video in videos if is_song(video)][:count]
+        videos = _convert(_as_video, _ask_youtube_music("songs", words, count))
+        return [video for video in videos if video["id"] and is_song(video)][:count]
 
     def info(self, video_id):
         return self._extract(video_link(video_id))

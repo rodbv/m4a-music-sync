@@ -1,18 +1,17 @@
+from pathlib import Path
+
 import pytest
 
 from m4a_music_sync.library import songs_in
 from m4a_music_sync.song import Song
 from m4a_music_sync.storage import VideoHistory
-from m4a_music_sync.sync import sync
+from m4a_music_sync.sync import save_song, sync
 from m4a_music_sync.youtube import DownloadFailed, YouTubeBlocked
 
 
 class FakeYouTube:
     def __init__(self, videos):
         self.by_id = videos
-
-    def videos(self, url):
-        return [{"id": video_id} for video_id in self.by_id]
 
     def info(self, video_id):
         value = self.by_id[video_id]
@@ -29,50 +28,71 @@ def add_file(folder, path):
 
 @pytest.fixture
 def run(tmp_path):
-    def _run(videos, known=()):
-        def save(youtube, video_id, song, music, on_fraction):
-            add_file(music, song.path)
-            return song
+    def save(youtube, video_id, song, music, on_fraction):
+        add_file(music, song.path)
 
+    def _run(title, known=(), video_id="a", **options):
         return sync(
-            "url",
-            FakeYouTube(videos),
+            video_id,
+            FakeYouTube({video_id: title}),
             tmp_path / "Music",
             VideoHistory(tmp_path / "history.json"),
             set(known),
             improve=lambda song: song,
-            save=save,
+            **{"save": save} | options,
         )
 
     return _run
 
 
 def test_second_run_downloads_nothing(run):
-    assert run({"a": "Great Days"}).new == ["Coda - Great Days"]
-    second = run({"a": "Great Days"})
+    assert run("Great Days").new == ["Coda - Great Days"]
+    second = run("Great Days")
     assert (second.new, second.repeated) == ([], [])
 
 
-def test_another_video_of_the_same_song_is_repeated(run):
-    result = run({"a": "Great Days", "b": "GREAT DAYS"})
-    assert (len(result.new), len(result.repeated)) == (1, 1)
+def test_another_video_of_the_same_song_is_repeated(run, tmp_path):
+    run("Great Days")
+    result = run("GREAT DAYS", songs_in(tmp_path / "Music"), video_id="b")
+    assert (len(result.new), len(result.repeated)) == (0, 1)
 
 
 @pytest.mark.parametrize("name", ["Coda - Great Days.m4a", "01 - Great Days.m4a"])
 def test_song_already_on_the_player_is_repeated(run, tmp_path, name):
     add_file(tmp_path / "player", f"Coda/Great Days/{name}")
-    assert run({"a": "Great Days"}, songs_in(tmp_path / "player")).new == []
+    assert run("Great Days", songs_in(tmp_path / "player")).new == []
 
 
 def test_failed_song_is_tried_again_on_the_next_run(run):
-    result = run({"a": DownloadFailed("gone"), "b": "Chase"})
-    assert (len(result.failed), len(result.new)) == (1, 1)
-    assert run({"a": "Great Days", "b": "Chase"}).new == ["Coda - Great Days"]
+    assert run(DownloadFailed("gone")).failed == ["a"]
+    assert run("Great Days").new == ["Coda - Great Days"]
 
 
-def test_youtube_blocked_stops_the_run(run):
-    result = run({"a": YouTubeBlocked("not a bot"), "b": "Chase"})
-    assert result.blocked and result.new == []
+def test_real_save_writes_the_file_and_announces_the_song(run, tmp_path, monkeypatch):
+    def download(self, video_id, folder, on_fraction):
+        return Path(folder) / "audio.m4a"
+
+    def write_tagged(audio, cover, song, path):
+        add_file(tmp_path / "Music", path.relative_to(tmp_path / "Music"))
+
+    monkeypatch.setattr(FakeYouTube, "download", download, raising=False)
+    monkeypatch.setattr("m4a_music_sync.tagging.make_cover", lambda url, folder: None)
+    monkeypatch.setattr("m4a_music_sync.tagging.write_tagged", write_tagged)
+    saved = []
+    result = run("Great Days", on_saved=saved.append, save=save_song)
+    assert result.new == ["Coda - Great Days"]
+    assert [song.name for song in saved] == ["Coda - Great Days"]
+    assert (tmp_path / "Music" / saved[0].path).exists()
+
+
+def test_youtube_blocked_is_not_a_failed_song(run):
+    result = run(YouTubeBlocked("not a bot"))
+    assert result.blocked and not result.failed
+
+
+def test_song_cancelled_before_its_download_is_not_in_the_history(run):
+    assert run("Great Days", cancelled=lambda: True).new == []
+    assert run("Great Days").new == ["Coda - Great Days"]
 
 
 @pytest.mark.parametrize(

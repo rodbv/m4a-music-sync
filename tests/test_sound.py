@@ -60,7 +60,7 @@ def test_song_continues_during_a_new_search(window, media):
     press(window, *PLAY)
     wait_for_address(window)
     window.controller.session.search = lambda words: [("ghi", "other", SONG)]
-    window.start("other")
+    window.search("other")
     wait(window)
     window.draw()
     assert window.view.sound == "playing"
@@ -82,7 +82,7 @@ def test_next_after_a_new_search_plays_the_first_result(window, media):
     press(window, *PLAY)
     wait_for_address(window)
     window.controller.session.search = lambda words: [("ghi", "other", SONG)]
-    window.start("other")
+    window.search("other")
     wait(window)
     press(window, *NEXT)
     assert window.view.hero.video_id == "ghi"
