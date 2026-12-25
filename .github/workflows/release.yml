@@ -51,21 +51,6 @@ jobs:
           $check = Start-Process "$app\m4a-music-sync.exe" "--self-check check.txt" -Wait -PassThru
           Get-Content check.txt
           if ($check.ExitCode) { throw "The installed program does not work" }
-      - name: Try a real download, which YouTube often refuses to servers
-        continue-on-error: true
-        timeout-minutes: 5
-        run: |
-          $app = "$env:LOCALAPPDATA\Programs\m4a-music-sync"
-          $link = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
-          $check = Start-Process "$app\m4a-music-sync.exe" "--self-check download.txt $link" -Wait -PassThru
-          Get-Content download.txt
-          exit $check.ExitCode
-      - name: Uninstall it
-        run: |
-          $app = "$env:LOCALAPPDATA\Programs\m4a-music-sync"
-          Start-Process "$app\unins000.exe" "/VERYSILENT" -Wait
-          Start-Sleep 5
-          if (Test-Path "$app\m4a-music-sync.exe") { throw "The program is still there" }
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: installer

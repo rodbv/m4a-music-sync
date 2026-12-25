@@ -68,6 +68,13 @@ To try the package on your own system:
 uv run --group packaging pyinstaller --noconfirm packaging/app.spec
 ```
 
+Then check it. With a link, the check also downloads that song. GitHub does not try a download,
+because YouTube often refuses servers.
+
+```
+dist/m4a-music-sync/m4a-music-sync --self-check check.txt https://youtu.be/jNQXAC9IVRw
+```
+
 ## Commits
 
 Use [Conventional Commits](https://www.conventionalcommits.org), for example
