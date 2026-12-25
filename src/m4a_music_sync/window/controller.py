@@ -25,6 +25,8 @@ class Controller(QObject):
         self.session, self.view = session, view
         self.worker = self.search_worker = self.counter = None
         self.closed = False
+        self.counting = self.count_again = False
+        self.counted_player = None
         self.copy_failed = False
         self.totals = Counter()  # Of all the songs since the user started the queue.
         self.served_player = None  # The connected player that already had its copy.
@@ -37,18 +39,18 @@ class Controller(QObject):
         """Copy the waiting songs as soon as the user connects the player."""
         if self.view.copying or self.closed:
             return
-        was_connected = self.view.player_connected
         player = self.session.player()
         self.view.player_chosen = bool(self.session.settings.player_folder)
         self.view.player_connected = bool(player)
         self.view.songs_waiting = len(self.session.to_copy.items)
         if not player:
             self.view.copied, self.view.free_space = False, ""
-            self.view.song_count = None
+            self.view.song_count = self.counted_player = None
             self.served_player = None
             return
         self.view.free_space = free_space(player)
-        if not was_connected:
+        if player != self.counted_player:
+            self.view.song_count, self.counted_player = None, player
             self.count_songs()
         # A failed copy waits for a new connection, so it does not repeat every two seconds.
         waiting = self.session.to_copy.items and player != self.served_player
@@ -56,11 +58,22 @@ class Controller(QObject):
             self.start()
 
     def count_songs(self):
-        player = self.session.player()
-        if player and not (self.counter and self.counter.isRunning()):
+        """Count now, or after the count at work, which can miss the newest songs."""
+        self.count_again = True
+        if self.counting:
+            self.counter.cancel.set()
+        elif not self.closed and not self.view.ejecting and (player := self.session.player()):
+            self.counting, self.count_again = True, False
             self.counter = CountWorker(self.session, player)
             self.counter.counted.connect(self.on_counted)
+            self.counter.finished.connect(self.on_count_finished)
             self.counter.start()
+
+    def on_count_finished(self):
+        self.counter.wait()
+        self.counting = False
+        if self.count_again:
+            self.count_songs()
 
     def on_counted(self, count):
         if self.view.player_connected:
@@ -153,9 +166,11 @@ class Controller(QObject):
     def eject(self):
         player = self.session.player()
         if player and not self.view.running:
-            if self.counter:
-                self.counter.wait()  # The system refuses to eject a drive in use.
             self.view.ejecting = True
+            if self.counting:
+                # The system refuses to eject a drive in use.
+                self.count_songs()
+                self.counter.wait()
             worker = EjectWorker(self.session, player)
             worker.ejected.connect(self.on_ejected)
             self.set_problem("")
@@ -185,6 +200,8 @@ class Controller(QObject):
             return False
         self.closed = True
         self.watch.stop()
+        if self.counter:
+            self.counter.cancel.set()
         self.queue.clear()
         return True
 
@@ -269,3 +286,5 @@ class Controller(QObject):
             self.start_next()
         else:
             self.look_for_player()
+            if self.count_again:
+                self.count_songs()

@@ -15,11 +15,15 @@ def song_files(folder):
     return Path(folder).glob("*/*/*.m4a")
 
 
-def count_songs(folder):
-    """All the songs, also the ones that another program copied."""
-    files = Path(folder).rglob("*")
-    # macOS leaves a hidden file with the same extension next to each song.
-    return sum(file.suffix.lower() in AUDIO and file.name[0] != "." for file in files)
+def count_songs(folder, cancelled=lambda: False):
+    """All the songs, also the ones that another program copied. None after a cancel."""
+    count = 0
+    for file in Path(folder).rglob("*"):
+        if cancelled():
+            return None
+        # macOS leaves a hidden file with the same extension next to each song.
+        count += file.suffix.lower() in AUDIO and file.name[0] != "."
+    return count
 
 
 def songs_in(folder):

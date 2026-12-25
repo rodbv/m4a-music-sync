@@ -1,10 +1,13 @@
 import threading
+import time
 from collections import namedtuple
 
+import pytest
 from PySide6.QtWidgets import QApplication, QMessageBox
 from window_tools import LINK, SONG, fake_download, run, wait
 
 from m4a_music_sync.drives import EjectFailed
+from m4a_music_sync.library import count_songs
 from m4a_music_sync.sync import Result
 from m4a_music_sync.window.view_model import ViewModel
 from m4a_music_sync.youtube import DownloadFailed
@@ -269,12 +272,64 @@ def test_song_count_includes_other_formats_and_grows_after_a_copy(window, tmp_pa
     for name in ("Limelight.mp3", "YYZ.M4A", "._YYZ.m4a", "cover.jpg"):
         (folder / name).write_text("x")
     window.controller.count_songs()
-    wait(window)
+    for _ in range(3):
+        wait(window)
     assert window.view.storage[0] == "2 músicas"
     fake_download(window, tmp_path)
     run(window)
-    wait(window)
+    for _ in range(3):
+        wait(window)
     assert window.view.storage[0] == "3 músicas"
     (tmp_path / "player").rename(tmp_path / "away")
     window.controller.look_for_player()
     assert window.view.storage == []
+
+
+@pytest.fixture
+def slow_count(monkeypatch):
+    """A count that reads the files at its start and then needs time, as on a USB drive."""
+
+    def count(folder, cancelled):
+        songs = count_songs(folder)
+        for _ in range(50):
+            if cancelled():
+                return None
+            time.sleep(0.01)
+        return songs
+
+    monkeypatch.setattr("m4a_music_sync.window.workers.count_songs", count)
+
+
+def test_copy_during_a_count_starts_a_new_count(window, tmp_path, slow_count):
+    window.controller.count_songs()
+    fake_download(window, tmp_path)
+    run(window)
+    for _ in range(3):
+        wait(window)
+    assert window.view.storage[0] == "1 música"
+
+
+def test_eject_cancels_a_count_and_a_failed_eject_counts_again(window, monkeypatch, slow_count):
+    def fail(player):
+        raise EjectFailed
+
+    monkeypatch.setattr("m4a_music_sync.window.workers.eject", fail)
+    window.controller.count_songs()
+    window.view.song_count = None
+    started = time.monotonic()
+    window.controller.eject()
+    assert time.monotonic() - started < 0.2
+    for _ in range(4):
+        wait(window)
+    assert window.view.storage[0] == "0 músicas"
+
+
+def test_other_player_chosen_in_the_options_gets_its_own_count(window, tmp_path):
+    wait(window)
+    other = tmp_path / "other"
+    (other / "Rush").mkdir(parents=True)
+    (other / "Rush" / "YYZ.mp3").write_text("x")
+    window.settings.player_folder, window.settings.player_label = str(other), None
+    window.controller.look_for_player()
+    wait(window)
+    assert window.view.storage[0] == "1 música"

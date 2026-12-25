@@ -86,7 +86,9 @@ class CountWorker(Worker):
         self.player = player
 
     def work(self):
-        self.counted.emit(count_songs(self.player))
+        count = count_songs(self.player, self.cancel.is_set)
+        if count is not None:
+            self.counted.emit(count)
 
 
 class SyncWorker(Worker):
