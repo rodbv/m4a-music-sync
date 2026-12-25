@@ -97,9 +97,9 @@ class SyncWorker(Worker):
     song = Signal(str, object, str, float)
     stage = Signal(str, float, float)
     summary = Signal(object)
-    copy_started = Signal()
+    copy_started = Signal(int)  # Number of waiting songs.
     copied = Signal(str, float, float)
-    copy_finished = Signal()
+    copy_finished = Signal(int)  # Number of copied songs.
 
     def __init__(self, session, link=None):
         super().__init__(session)
@@ -131,10 +131,10 @@ class SyncWorker(Worker):
         if self.keep_for_later.is_set():
             self.copying = False
             return
-        self.copy_started.emit()
+        self.copy_started.emit(len(self.session.to_copy.items))
         # The byte counts can be larger than a 32-bit integer, so the signal uses floats.
-        self.session.copy(player, lambda *progress: self.copied.emit(*progress))
-        self.copy_finished.emit()
+        count = self.session.copy(player, lambda *progress: self.copied.emit(*progress))
+        self.copy_finished.emit(count)
 
     def stop(self):
         """A copy must not stop in the middle. A copy that did not start waits for the next run."""

@@ -58,6 +58,7 @@ class Controller(QObject):
         # A failed copy waits for a new connection, so it does not repeat every two seconds.
         waiting = self.session.to_copy.items and player != self.served_player
         if waiting and not self.view.running:
+            self.view.songs_copied = 0
             self.start()
 
     def count_songs(self):
@@ -168,6 +169,7 @@ class Controller(QObject):
         self.set_problem("")
         self.view.notice = PREPARING
         self.totals.clear()
+        self.view.songs_copied = 0
 
     def set_problem(self, message, from_copy=False):
         self.view.problem, self.copy_failed = message, from_copy
@@ -236,8 +238,8 @@ class Controller(QObject):
     def on_copied(self, name, done, total):
         self.view.update_copy(name, done, total)
 
-    def on_copy_finished(self):
-        self.view.finish_copy()
+    def on_copy_finished(self, count):
+        self.view.finish_copy(count)
         self.count_songs()
         if self.copy_failed:
             # The copy worked now. The problem of a download must stay visible.
@@ -245,8 +247,8 @@ class Controller(QObject):
                 self.view.notice = ""
             self.set_problem("")
 
-    def on_copy_started(self):
-        self.view.copying = True
+    def on_copy_started(self, count):
+        self.view.copying, self.view.songs_waiting = True, count
         self.served_player = self.session.player()
 
     def on_summary(self, result):

@@ -54,6 +54,10 @@ class Track:
         return STATES[self.state] + detail
 
 
+def songs_text(count):
+    return f"{count} música" if count == 1 else f"{count} músicas"
+
+
 class ViewModel:
     def __init__(self):
         self.clock = 0.0  # Seconds, for the animations.
@@ -65,6 +69,7 @@ class ViewModel:
         self.free_space = ""
         self.song_count = None  # Of the connected player, None until the count ends.
         self.songs_waiting = 0
+        self.songs_copied = 0  # Since the start of the queue, or since the connection.
         self.problem = ""  # Why the last work stopped. A search does not remove it.
         self.sound = SoundState.STOPPED
         self.sound_track = None
@@ -176,7 +181,8 @@ class ViewModel:
             self.current.state = State.ON_PLAYER
         track.state, self.current = State.COPYING, track
 
-    def finish_copy(self):
+    def finish_copy(self, count):
+        self.songs_copied += count
         for track in self.tracks:
             if track.state in (State.COPYING, State.READY):
                 track.state = State.ON_PLAYER
@@ -221,8 +227,7 @@ class ViewModel:
     @property
     def storage(self):
         """The songs and the free space of the connected player, one per line."""
-        songs = "música" if self.song_count == 1 else "músicas"
-        count = "" if self.song_count is None else f"{self.song_count} {songs}"
+        count = "" if self.song_count is None else songs_text(self.song_count)
         return [line for line in (count, self.free_space) if line]
 
     @property
@@ -242,7 +247,9 @@ class ViewModel:
     def player(self):
         """Title, details and mood ("idle", "busy" or "ok") of the player."""
         waiting = f"{self.songs_waiting} para copiar" if self.songs_waiting else ""
-        if self.running and self.queue_progress:
+        if self.copying and self.songs_waiting > 1:
+            waiting = f"Copiando {songs_text(self.songs_waiting)} para o player"
+        elif self.running and self.queue_progress:
             waiting = self.queue_progress
         elif self.problem:
             waiting = self.problem
@@ -254,5 +261,8 @@ class ViewModel:
         if not self.player_connected:
             return "CONECTE O PLAYER", waiting or "Nada para copiar", "idle"
         if self.copied and not self.running and not self.songs_waiting:
-            return "PODE EJETAR", "Tudo copiado", "ok"
+            copied = self.songs_copied
+            ending = "copiada" if copied == 1 else "copiadas"
+            detail = f"{songs_text(copied)} {ending}" if copied else "Tudo copiado"
+            return "PODE EJETAR", detail, "ok"
         return "PLAYER CONECTADO", waiting or self.free_space, "idle"
