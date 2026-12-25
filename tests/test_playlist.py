@@ -22,9 +22,11 @@ def opened(window):
         return Result(new=[SONG.name])
 
     session = window.controller.session
-    session.history.add("old", SONG.name)
     session.download = download
-    session.playlist = lambda link: [(name, name, SONG) for name in ("old", "abc", "def")]
+    session.playlist = lambda link: (
+        [(name, name, SONG) for name in ("old", "abc", "def")],
+        {"old"},
+    )
     window.start(PLAYLIST)
     wait_for_search(window)
     return window
@@ -85,11 +87,28 @@ def test_button_opens_a_playlist_link(window):
     assert window.currentWidget().go.text().lower() == "abrir"
 
 
+def test_playlist_knows_the_songs_of_the_history_the_pc_and_the_player(
+    window, tmp_path, monkeypatch
+):
+    videos = [
+        {"id": name, "title": f"Rush - {name}", "duration": 250}
+        for name in ("Limelight", "Subdivisions", "YYZ", "Xanadu")
+    ]
+    monkeypatch.setattr(session_module.YouTube, "videos", lambda self, url: videos)
+    window.controller.session.history.add("Limelight", "Rush - Limelight")
+    for place, title in (("pc", "Subdivisions"), ("player", "YYZ")):
+        file = tmp_path / place / "Rush" / "Album" / f"Rush - {title}.m4a"
+        file.parent.mkdir(parents=True)
+        file.write_text("audio")
+    _, known = window.controller.session.playlist(PLAYLIST)
+    assert known == {"Limelight", "Subdivisions", "YYZ"}
+
+
 def test_deleted_video_of_a_playlist_is_left_out(window, monkeypatch):
     videos = [
         {"id": "gone", "title": "[Deleted video]", "duration": None},
         {"id": "song", "title": "Great Days", "duration": 250},
     ]
     monkeypatch.setattr(session_module.YouTube, "videos", lambda self, url: videos)
-    songs = window.controller.session.playlist(PLAYLIST)
+    songs, _ = window.controller.session.playlist(PLAYLIST)
     assert [video_id for video_id, *_ in songs] == ["song"]

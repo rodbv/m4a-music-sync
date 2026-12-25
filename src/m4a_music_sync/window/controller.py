@@ -214,8 +214,8 @@ class Controller(QObject):
         found = "Clique em uma música e aperte o play do player para ouvir"
         self.view.notice = found if songs else "Não achei essa música"
 
-    def on_playlist(self, songs):
-        self.view.show_results(songs, self.session.history)
+    def on_playlist(self, playlist):
+        self.view.show_results(*playlist)
         self.view.is_playlist = True
         count = len(self.view.results)
         self.view.notice = f"{count} músicas novas. Escolha algumas ou baixe todas"
@@ -233,6 +233,8 @@ class Controller(QObject):
 
     def on_error(self, message):
         from_copy = self.view.copying
+        if isinstance(self.worker, SyncWorker) and not from_copy:
+            self.queue.clear()  # A full disk would stop each of the next songs too.
         self.view.stop_copy()
         self.set_problem(message, from_copy)
 

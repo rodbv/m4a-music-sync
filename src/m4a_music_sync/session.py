@@ -40,16 +40,29 @@ class Session:
             ]
 
     def playlist(self, link):
-        """The same as `search`, with the names of YouTube. A long playlist would need too many
-        requests to Deezer, and the download asks Deezer anyway.
+        """The songs, as in `search`, and the ids of the ones that the user already has.
+
+        The names are those of YouTube. A long playlist would need too many requests to
+        Deezer, and the download asks Deezer anyway.
         """
         videos = YouTube(self.settings.browser).videos(link)
         # A private or deleted video stays in the playlist without a duration.
-        return [
+        songs = [
             (video["id"], video["title"], with_clean_names(from_youtube(video)))
             for video in videos
             if video.get("duration")
         ]
+        player = self.player()
+        owned = self._owned_keys() | (songs_in(player) if player else set())
+        known = {
+            video_id for video_id, _, song in songs if video_id in self.history or owned & song.keys
+        }
+        return songs, known
+
+    def _owned_keys(self):
+        """Keys of the songs on the PC, and of the last ones seen on the player."""
+        on_pc = map(songs_in, self.settings.owned_paths)
+        return set().union(*on_pc, map(tuple, self.on_player.items))
 
     def sound_address(self, video_id):
         """Address of the sound on YouTube, to play it without a download."""
@@ -63,13 +76,12 @@ class Session:
             self.settings.save(self.settings_path)
         if player := self.player():
             self.on_player.replace(sorted(songs_in(player)))
-        owned = map(songs_in, self.settings.owned_paths)
         return sync(
             link,
             YouTube(self.settings.browser),
             self.settings.music_path,
             self.history,
-            set().union(*owned, map(tuple, self.on_player.items)),
+            self._owned_keys(),
             on_saved=lambda song: self.to_copy.add(song.path),
             **events,
         )

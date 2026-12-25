@@ -190,6 +190,24 @@ def test_block_stays_visible_when_the_copy_works_after_a_failed_copy(window):
     assert "bloqueou" in window.view.notice
 
 
+def test_full_disk_stops_the_queue(window):
+    tried = []
+
+    def download(link, **_):
+        tried.append(link[-3:])
+        raise OSError("No space left on device")
+
+    window.controller.session.download = download
+    for video_id in ("abc", "def", "ghi"):
+        window.view.update_song(video_id, SONG, "found")
+        window.controller.add(video_id)
+    for _ in range(4):
+        wait(window)
+    assert tried == ["abc"]
+    assert states(window) == {"abc": "found", "def": "found", "ghi": "found"}
+    assert "No space" in window.view.problem
+
+
 def test_song_that_failed_stays_in_the_list_and_can_be_tried_again(busy):
     download = busy.controller.session.download
 
@@ -251,7 +269,7 @@ def test_order_stays_for_the_next_search(busy):
 
 
 def test_playlist_link_during_a_download_shows_its_songs(busy):
-    busy.controller.session.playlist = lambda link: [("new", "Tom Sawyer", OTHER)]
+    busy.controller.session.playlist = lambda link: ([("new", "Tom Sawyer", OTHER)], set())
     busy.start(PLAYLIST)
     wait_for_search(busy)
     assert states(busy)["new"] == "found"
