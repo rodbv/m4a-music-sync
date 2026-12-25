@@ -1,0 +1,47 @@
+; Run with: ISCC /DVersion=0.1.0 packaging\installer.iss, after PyInstaller.
+#ifndef Version
+  #error Give the version with /DVersion=
+#endif
+
+[Setup]
+AppId={{B0C6B0B5-6E0E-4B7E-9C0A-7D1B7F2E4A35}
+AppName=m4a-music-sync
+AppVersion={#Version}
+AppPublisher=rodbv
+AppPublisherURL=https://github.com/rodbv/m4a-music-sync
+; Only for the current user, so Windows asks for no administrator password.
+PrivilegesRequired=lowest
+DefaultDirName={autopf}\m4a-music-sync
+DisableProgramGroupPage=yes
+DisableDirPage=yes
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+SourceDir=..
+OutputDir=dist
+OutputBaseFilename=m4a-music-sync-{#Version}-setup
+SetupIconFile=packaging\icon.ico
+UninstallDisplayIcon={app}\m4a-music-sync.exe
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+
+[Languages]
+Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
+
+[InstallDelete]
+; Files of the last version that the new one does not have.
+Type: filesandordirs; Name: "{app}\_internal"
+
+[Files]
+Source: "dist\m4a-music-sync\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+
+[Icons]
+Name: "{autoprograms}\m4a-music-sync"; Filename: "{app}\m4a-music-sync.exe"
+Name: "{autodesktop}\m4a-music-sync"; Filename: "{app}\m4a-music-sync.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\m4a-music-sync.exe"; Description: "{cm:LaunchProgram,m4a-music-sync}"; Flags: nowait postinstall skipifsilent

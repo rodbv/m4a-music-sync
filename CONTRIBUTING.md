@@ -53,6 +53,21 @@ uv run python scripts/make_previews.py
 
 The songs in the pictures are invented. Do not commit pictures with real album covers.
 
+## Make a release
+
+1. Change the version with `uv version 0.2.0`, or the number that comes next, and merge it.
+2. Create the tag on `main`: `git tag v0.2.0`, then `git push origin v0.2.0`.
+
+GitHub then builds the Windows installer, installs it, checks the installed program and publishes it
+as a pre-release. The files are in `packaging/`. A pull request that changes them also builds the
+installer, as a file of the workflow run.
+
+To try the package on your own system:
+
+```
+uv run --group packaging pyinstaller --noconfirm packaging/app.spec
+```
+
 ## Commits
 
 Use [Conventional Commits](https://www.conventionalcommits.org), for example

@@ -1,0 +1,62 @@
+"""Start of the installed program, which brings its own FFmpeg and Deno."""
+
+import os
+import sys
+import tempfile
+import traceback
+from pathlib import Path
+
+TOOLS = Path(__file__).parent / "tools"
+os.environ["PATH"] = f"{TOOLS}{os.pathsep}{os.environ.get('PATH', '')}"
+
+from m4a_music_sync.window import app  # noqa: E402
+
+
+def self_check(report, link=None):
+    """Prove that the package is complete. With a link, also download it."""
+    import shutil
+    import subprocess
+
+    import yt_dlp_ejs  # noqa: F401
+    from PySide6.QtGui import QFontDatabase
+    from PySide6.QtWidgets import QApplication
+
+    from m4a_music_sync.settings import Settings
+    from m4a_music_sync.window.skins import SKINS
+
+    for tool in ("ffmpeg", "deno"):
+        found = shutil.which(tool)
+        assert found and Path(found).parent == TOOLS, f"{tool} is not in the package: {found}"
+        subprocess.run([found, "-version" if tool == "ffmpeg" else "--version"], check=True)
+        report.write(f"{tool} works\n")
+    QApplication(sys.argv[:1])
+    app.load_fonts()
+    assert "Fira Sans" in QFontDatabase.families(), "the fonts are missing"
+    with tempfile.TemporaryDirectory() as folder:
+        settings = Settings(music_folder=f"{folder}/pc")
+        window = app.Window(settings, folder)
+        window.show()
+        for skin in SKINS:
+            window.use_skin(skin)
+            assert not window.grab().isNull()
+        report.write("the window opens\n")
+        if link:
+            result = window.controller.session.download(link)
+            files = [file.name for file in Path(folder).rglob("*.m4a")]
+            report.write(f"new: {result.new}, failed: {result.failed}, files: {files}\n")
+            assert files, "the download failed"
+        window.close()
+    report.write("OK\n")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--self-check"]:
+        # A program without a console has no standard output, so the report goes to a file.
+        with open(sys.argv[2], "w", encoding="utf-8") as report:
+            try:
+                self_check(report, *sys.argv[3:4])
+            except Exception:
+                traceback.print_exc(file=report)
+                sys.exit(1)
+    else:
+        app.main()
