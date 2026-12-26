@@ -1,4 +1,5 @@
 import pytest
+from yt_dlp.utils import DownloadError
 
 from m4a_music_sync import session as session_module
 from m4a_music_sync.session import Session
@@ -134,3 +135,48 @@ def test_playlists_and_albums_come_in_turns_with_the_id_that_opens_them(monkeypa
         Playlist("OL1", "Alpha", "Álbum · C418", "good"),
         Playlist("PL2", "Openings", "Playlist · Kid"),
     ]
+
+
+class FakeDownloads:
+    """The part of YoutubeDL that a download uses. It counts the questions to YouTube."""
+
+    asked, known_works = 0, True
+
+    def __init__(self, options):
+        self.audio = options.get("outtmpl", "").replace("%(ext)s", "m4a")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        pass
+
+    def extract_info(self, url, download):
+        FakeDownloads.asked += 1
+        if download:
+            self.save("asked again")
+        return {"id": "abc"}
+
+    def process_ie_result(self, info, download):
+        if not self.known_works:
+            raise DownloadError("HTTP Error 403: Forbidden")
+        self.save("first answer")
+
+    def save(self, text):
+        with open(self.audio, "w") as file:
+            file.write(text)
+
+
+@pytest.mark.parametrize(
+    ("known_works", "asked", "audio"), [(True, 1, "first answer"), (False, 2, "asked again")]
+)
+def test_download_asks_youtube_again_only_if_the_first_answer_fails(
+    monkeypatch, tmp_path, known_works, asked, audio
+):
+    monkeypatch.setattr("m4a_music_sync.youtube.yt_dlp.YoutubeDL", FakeDownloads)
+    monkeypatch.setattr(FakeDownloads, "asked", 0)
+    monkeypatch.setattr(FakeDownloads, "known_works", known_works)
+    youtube = YouTube()
+    youtube.info("abc")
+    file = youtube.download("abc", tmp_path, lambda fraction: None)
+    assert (FakeDownloads.asked, file.read_text()) == (asked, audio)

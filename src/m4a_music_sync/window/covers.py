@@ -101,6 +101,11 @@ class Covers(QObject):
             self.drawn[key] = self._draw(original, source, size, radius, faded)
         return self.drawn[key]
 
+    def forget(self, file):
+        """Read this file again, because its cover changed."""
+        self.from_files.pop(file, None)
+        self.drawn = {key: picture for key, picture in self.drawn.items() if key[0] != file}
+
     def _from_file(self, track):
         if track.file not in self.from_files and self.reads_files():
             self.reader.ask(track)

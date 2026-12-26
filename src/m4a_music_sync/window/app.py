@@ -7,20 +7,25 @@ from pathlib import Path
 
 from PySide6.QtCore import QLoggingCategory, QPoint, QTimer
 from PySide6.QtGui import QFontDatabase, QKeySequence, QShortcut
-from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QStackedWidget
+from PySide6.QtWidgets import QApplication, QInputDialog, QMenu, QMessageBox, QStackedWidget
 
+from m4a_music_sync.naming import file_name
+from m4a_music_sync.playlists import song_id
 from m4a_music_sync.session import Session
 from m4a_music_sync.settings import BrokenSettings, Settings, settings_file, settings_folder
 from m4a_music_sync.single import ALREADY_OPEN, lock
+from m4a_music_sync.song import Song
 from m4a_music_sync.states import SoundState
+from m4a_music_sync.tagging import read_names, read_song
 from m4a_music_sync.updates import start_installer
 from m4a_music_sync.window.controller import Controller
 from m4a_music_sync.window.covers import Covers
+from m4a_music_sync.window.editor import Editor
 from m4a_music_sync.window.options import Options
 from m4a_music_sync.window.skins import SKINS
 from m4a_music_sync.window.sound import Sound
 from m4a_music_sync.window.updater import Updater
-from m4a_music_sync.window.view_model import ViewModel
+from m4a_music_sync.window.view_model import DELETED, ViewModel
 
 FAST, SLOW = 40, 120  # Milliseconds between two pictures, at work and at rest.
 
@@ -38,7 +43,8 @@ class Window(QStackedWidget):
         self.sound.problem.connect(self.show_notice)
         self.updater = Updater(self, Path(folder))
         self.covers = Covers(self)
-        self.covers.reads_files = lambda: self.view.player_connected and not self.view.ejecting
+        self.controller.song_changed.connect(self.covers.forget)
+        self.covers.reads_files = lambda: self.view.can_read_player
         self.search_text = ""  # Stays here while the field filters the songs of the player.
         self.skins = {key: skin(self.view, self.covers) for key, skin in SKINS.items()}
         for skin in self.skins.values():
@@ -53,6 +59,11 @@ class Window(QStackedWidget):
             skin.select.connect(self.view.select)
             skin.eject.connect(self.eject)
             skin.play_song.connect(self.sound.play_song)
+            skin.change_order.connect(self.change_order)
+            skin.choose_playlist.connect(self.show_playlists)
+            skin.add_to_playlist.connect(self.show_playlists_of)
+            skin.edit.connect(self.edit_song)
+            skin.restore.connect(self.restore_song)
             skin.choose_skin.connect(self.show_skin_menu)
             skin.open_options.connect(lambda: self.open_options())
         self.use_skin(settings.skin if settings.skin in SKINS else next(iter(SKINS)))
@@ -112,10 +123,124 @@ class Window(QStackedWidget):
         self.currentWidget().scroll.verticalScrollBar().setValue(0)
         field.setFocus()
 
+    def show_playlists(self, button):
+        """Choose which songs the list shows."""
+        menu = QMenu(self)
+        for name in ("", *sorted(self.view.playlists, key=str.casefold)):
+            count = len(self.view.songs_of(name))
+            action = menu.addAction(f"{name or 'Todas as músicas'} ({count})".replace("&", "&&"))
+            action.setCheckable(True)
+            action.setChecked(name == self.view.playlist)
+            action.setData(name)
+        if self.view.deleted_songs:
+            menu.addSeparator()
+            action = menu.addAction(f"Apagadas ({len(self.view.deleted_songs)})")
+            action.setCheckable(True)
+            action.setChecked(self.view.playlist == DELETED)
+            action.setData(DELETED)
+        delete, current = None, self.view.playlist
+        if current in self.view.playlists:
+            menu.addSeparator()
+            delete = menu.addAction(f"Apagar {current}...".replace("&", "&&"))
+        chosen = menu.exec(button.mapToGlobal(QPoint(0, button.height())))
+        if chosen and chosen is delete:
+            self.delete_playlist(current, f"Apagar a playlist {current}?")
+        elif chosen and chosen.data() in ("", DELETED, *self.view.playlists):
+            self.view.open_player_playlist(chosen.data())
+            self.currentWidget().scroll.verticalScrollBar().setValue(0)
+            self.currentWidget().refresh()
+
+    def show_playlists_of(self, track, place):
+        """The playlists with a mark have the song. A click puts it there, or takes it out."""
+        menu = QMenu(self)
+        for name in sorted(self.view.playlists, key=str.casefold):
+            action = menu.addAction(name.replace("&", "&&"))
+            action.setCheckable(True)
+            action.setChecked(song_id(track.path) in self.view.playlists[name])
+            action.setData(name)
+        menu.addSeparator()
+        new = menu.addAction("Nova playlist...")
+        chosen = menu.exec(place)
+        if not chosen:
+            return
+        name = self.ask_playlist_name() if chosen is new else chosen.data()
+        if name:
+            self.controller.change_playlist(name, track)
+            if self.view.playlists.get(name) == []:
+                self.delete_playlist(name, f"{name} ficou vazia. Apagar a playlist?")
+            self.currentWidget().refresh()
+
+    def delete_playlist(self, name, question):
+        if self.ask(question, "As músicas continuam no player.", "Apagar"):
+            self.controller.delete_playlist(name)
+            self.currentWidget().refresh()
+
+    def ask(self, question, detail, yes):
+        box = QMessageBox(QMessageBox.Icon.Question, "m4a-music-sync", question, parent=self)
+        box.setInformativeText(detail)
+        confirm = box.addButton(yes, QMessageBox.ButtonRole.AcceptRole)
+        box.setDefaultButton(box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole))
+        box.exec()
+        return box.clickedButton() is confirm
+
+    def edit_song(self, track):
+        if self.view.running:
+            self.show_notice("Espere as músicas da fila terminarem para corrigir")
+            return
+        if not track.file.lower().endswith(".m4a"):
+            self.show_notice("Só dá para corrigir músicas .m4a")
+            return
+        title, artist, album = read_names(track.file)
+        song = Song(artist or track.artist, title or track.title, album or artist or track.artist)
+        editor = Editor(song, self.cover_of(track), self)
+        if not editor.exec():
+            return
+        question = f"Apagar {track.title} do player?"
+        detail = "Ela vai para Apagadas, e dá para devolver depois."
+        if not editor.delete or self.ask(question, detail, "Apagar"):
+            self.release_files()
+            if editor.delete:
+                self.controller.delete(track)
+            else:
+                self.controller.edit(track, editor.song)
+
+    @staticmethod
+    def cover_of(track):
+        try:
+            return read_song(track.file)[0]
+        except OSError:
+            return b""
+
+    def ask_playlist_name(self):
+        """A free name, as the file of the playlist can have it. Empty after a cancel."""
+        text, ok = QInputDialog.getText(self, "Nova playlist", "Nome da playlist:")
+        if not ok or not text.strip():
+            return ""
+        name = file_name(text)
+        if name.casefold() in map(str.casefold, self.view.playlists):
+            self.show_notice(f"Você já tem uma playlist {name}")
+            return ""
+        return name
+
+    def change_order(self):
+        if self.view.shows_player:
+            self.sound.use_next_order()
+        else:
+            self.view.use_next_order()
+        self.currentWidget().refresh()
+
+    def restore_song(self, track):
+        self.release_files()
+        self.controller.restore(track)
+
     def eject(self):
+        self.release_files()
+        self.controller.eject()
+
+    def release_files(self):
+        """Windows does not move an open file, and does not eject its drive."""
         self.sound.release_player()
         self.covers.reader.release()
-        self.controller.eject()
 
     def choose_folders(self):
         self.open_options(first_run=True)

@@ -1,6 +1,7 @@
 """Everything that talks to YouTube, through yt-dlp."""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from dataclasses import dataclass
 from itertools import chain, zip_longest
 from pathlib import Path
@@ -98,11 +99,15 @@ class YouTube:
         }
         if browser:
             self.options["cookiesfrombrowser"] = (browser,)
+        self.known = {}  # What YouTube said about the last video, by its id.
 
     def _extract(self, url, download=False, **options):
+        return self._use(lambda ydl: ydl.extract_info(url, download=download), options)
+
+    def _use(self, action, options):
         try:
             with yt_dlp.YoutubeDL(self.options | options) as ydl:
-                return ydl.extract_info(url, download=download)
+                return action(ydl)
         except yt_dlp.utils.DownloadError as error:
             kind = YouTubeBlocked if "not a bot" in str(error) else DownloadFailed
             raise kind(str(error)) from error
@@ -137,7 +142,9 @@ class YouTube:
         return [video for video in videos if video["id"] and is_song(video)][:count]
 
     def info(self, video_id):
-        return self._extract(video_link(video_id))
+        info = self._extract(video_link(video_id))
+        self.known = {video_id: info}
+        return info
 
     def download(self, video_id, folder, on_fraction):
         def hook(status):
@@ -146,10 +153,13 @@ class YouTube:
                 # The last part (1) is for the caller, when the file is complete.
                 on_fraction(min(status.get("downloaded_bytes", 0) / size, 0.99))
 
-        self._extract(
-            video_link(video_id),
-            download=True,
-            progress_hooks=[hook],
-            outtmpl=str(Path(folder) / "audio.%(ext)s"),
-        )
-        return Path(folder) / "audio.m4a"
+        options = {"progress_hooks": [hook], "outtmpl": str(Path(folder) / "audio.%(ext)s")}
+        audio = Path(folder) / "audio.m4a"
+        if info := self.known.pop(video_id, None):
+            # Another question to YouTube takes some seconds, so the first answer is enough.
+            with suppress(DownloadFailed):
+                self._use(lambda ydl: ydl.process_ie_result(info, download=True), options)
+                if audio.exists():
+                    return audio
+        self._extract(video_link(video_id), download=True, **options)
+        return audio

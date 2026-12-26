@@ -1,8 +1,11 @@
 """One user's songs, lists and player: all the work that the window asks for."""
 
+import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from pathlib import Path
 
+from m4a_music_sync.editing import SongExists, delete_song, edit_song, restore_song
 from m4a_music_sync.library import find_song, songs_in
 from m4a_music_sync.naming import song_keys
 from m4a_music_sync.player import copy_songs, find_player
@@ -26,6 +29,9 @@ class Session:
         # The last songs seen on the player, to find repeated songs when it is not connected.
         self.on_player = JsonList(Path(folder) / "on-player.json")
 
+        self.playlist_backups = Path(folder) / "playlist-backups"
+        self.deleted_songs = Path(folder) / "deleted-songs"
+        self.song_backups = Path(folder) / "song-backups"
         self.music_failed = False  # The last search gave videos instead of songs.
 
     def player(self):
@@ -104,6 +110,22 @@ class Session:
 
     def copy(self, player, report):
         return copy_songs(self.to_copy, self.settings.owned_paths, player, report)
+
+    def edit_song(self, player, path, song):
+        """Correct a song of the player, and the same file on the PC."""
+        backups = self.song_backups, self.playlist_backups
+        edit_song(player, path, song, *backups)
+        if (self.settings.music_path / path).is_file():
+            # The player has the correct song already, so a problem on the PC is no failure.
+            with suppress(OSError, SongExists, subprocess.SubprocessError):
+                edit_song(self.settings.music_path, path, song, *backups)
+
+    def delete_song(self, player, path):
+        """The song leaves the player. Its file in the music folder of the PC stays."""
+        delete_song(player, path, self.deleted_songs, self.playlist_backups)
+
+    def restore_song(self, player, path):
+        restore_song(player, path, self.deleted_songs)
 
     def file_of(self, video_id, song_path, keys):
         """The file on the PC with this path, or else with the same song. None without a file."""

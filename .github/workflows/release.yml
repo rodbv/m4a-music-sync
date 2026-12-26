@@ -4,12 +4,26 @@ on:
     tags: ["v*"]
   pull_request:
     paths: ["packaging/**", ".github/workflows/release.yml", "uv.lock"]
+  # YouTube changes often, and an old yt-dlp stops working. Each month, the last release is made
+  # again with the newest one. This needs no commit: the release keeps its own uv.lock.
+  schedule:
+    - cron: "17 9 3 * *"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the result
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 30
+    outputs:
+      needed: ${{ steps.monthly.outputs.needed }}
+      version: ${{ steps.version.outputs.version }}
+      base: ${{ steps.monthly.outputs.base }}
     defaults:
       run:
         shell: pwsh
@@ -23,23 +37,40 @@ jobs:
           git merge-base --is-ancestor $env:GITHUB_SHA origin/main
           if ($LASTEXITCODE) { throw "This commit is not in main" }
       - uses: astral-sh/setup-uv@v10.4.2
-      - run: uv sync --locked --group packaging
-      - run: uv run pytest
+      - name: Take the last release with the newest yt-dlp
+        id: monthly
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          python packaging/monthly.py
+          if ($LASTEXITCODE) { throw "The monthly version was not prepared" }
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Install the packages
+        if: steps.monthly.outputs.needed != 'no'
+        run: uv sync --locked --group packaging
+      - name: Test
+        if: steps.monthly.outputs.needed != 'no'
+        run: uv run pytest
       - name: Read the version
         id: version
+        if: steps.monthly.outputs.needed != 'no'
         run: |
           $version = uv version --short
           if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$version") {
             throw "The tag $env:GITHUB_REF_NAME is not v$version, the version in pyproject.toml"
           }
           "version=$version" >> $env:GITHUB_OUTPUT
-      - run: uv run pyinstaller --noconfirm --log-level WARN packaging/app.spec
+      - name: Make the program
+        if: steps.monthly.outputs.needed != 'no'
+        run: uv run pyinstaller --noconfirm --log-level WARN packaging/app.spec
       - name: Make the installer
+        if: steps.monthly.outputs.needed != 'no'
         run: |
           $iscc = Get-ChildItem "C:\Program Files*\Inno Setup *\ISCC.exe" | Select-Object -Last 1
           & $iscc /Qp "/DVersion=${{ steps.version.outputs.version }}" packaging\installer.iss
           if ($LASTEXITCODE) { throw "Inno Setup failed" }
       - name: Install it and check the installed program
+        if: steps.monthly.outputs.needed != 'no'
         timeout-minutes: 5
         run: |
           $setup = Get-ChildItem dist\*-setup.exe
@@ -55,6 +86,7 @@ jobs:
             throw "The program does not know its version"
           }
       - name: Update it as the app does, and check that it opens again
+        if: steps.monthly.outputs.needed != 'no'
         timeout-minutes: 5
         run: |
           $folder = "$env:LOCALAPPDATA\Programs\m4a-music-sync"
@@ -79,12 +111,18 @@ jobs:
           if ($app.HasExited) { throw "The app closed after the update" }
           Stop-Process $app
       - uses: actions/upload-artifact@v7.0.2
+        if: steps.monthly.outputs.needed != 'no'
         with:
           name: installer
-          path: dist/*-setup.exe
+          path: |
+            dist/*-setup.exe
+            uv.lock
+            base.txt
           if-no-files-found: error
   release:
-    if: github.ref_type == 'tag'
+    if: >-
+      github.ref_type == 'tag' || (needs.build.outputs.needed == 'yes' &&
+      (github.event_name == 'schedule' || inputs.publish))
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -94,8 +132,30 @@ jobs:
         with:
           name: installer
       - run: |
+          mv dist/*-setup.exe .
           sha256sum *-setup.exe | tee SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" *-setup.exe SHA256SUMS.txt --generate-notes --prerelease
+          files=(*-setup.exe SHA256SUMS.txt uv.lock)
+          options=(--generate-notes)
+          if [ -n "$BASE" ]; then
+            files+=(base.txt)
+            # GitHub does not let a workflow put a tag on a commit with other workflow files.
+            options=(--target "$GITHUB_SHA"
+              --notes "The same app as $BASE, with the newest yt-dlp. The code is the one of $BASE.")
+          fi
+          gh release create "v$VERSION" "${files[@]}" "${options[@]}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          BASE: ${{ needs.build.outputs.base }}
+  stay-active:
+    # GitHub stops the schedule of a public repository after 60 days without commits.
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow enable release.yml
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

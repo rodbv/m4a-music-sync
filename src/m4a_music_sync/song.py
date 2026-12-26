@@ -5,6 +5,7 @@ import re
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, replace
+from itertools import zip_longest
 
 from m4a_music_sync.naming import key, song_keys, song_path, title_case
 
@@ -71,7 +72,15 @@ def from_youtube(info):
 
 
 def _deezer(path, **params):
-    url = f"https://api.deezer.com/{path}?{urllib.parse.urlencode(params)}"
+    return _ask("https://api.deezer.com/" + path, params)
+
+
+def _itunes(**params):
+    return _ask("https://itunes.apple.com/search", params)
+
+
+def _ask(address, params):
+    url = f"{address}?{urllib.parse.urlencode(params)}"
     try:
         with urllib.request.urlopen(url, timeout=20) as response:
             return json.load(response)
@@ -112,6 +121,65 @@ def improve_with_deezer(song, deezer=_deezer):
         cover_url=hit["album"].get("cover_xl") or song.cover_url,
         track=deezer(f"track/{hit['id']}").get("track_position") or 0,
     )
+
+
+def find_names(words, pool, deezer=_deezer):
+    """The songs of Deezer for these words, each one with the bytes of a small cover."""
+    hits = _first_hits(words, lambda query: deezer("search", q=query, limit=6).get("data", []))
+
+    def read(hit):
+        song = Song(
+            artist=hit["artist"]["name"],
+            title=hit["title"],
+            album=hit["album"]["title"],
+            duration=hit["duration"],
+            cover_url=hit["album"].get("cover_xl") or "",
+            track=deezer(f"track/{hit['id']}").get("track_position") or 0,
+        )
+        return song, _picture(hit["album"].get("cover_medium"))
+
+    with pool(max_workers=6) as workers:
+        return list(workers.map(read, hits))
+
+
+def find_covers(words, pool, deezer=_deezer, itunes=_itunes):
+    """Addresses of large covers for these words, each one with the bytes of a small one."""
+
+    def from_deezer(query):
+        albums = [hit["album"] for hit in deezer("search", q=query, limit=12).get("data", [])]
+        return [(a["cover_xl"], a["cover_medium"]) for a in albums if a.get("cover_xl")]
+
+    def from_itunes(query):
+        found = itunes(term=query, media="music", entity="song", limit=12).get("results", [])
+        small = [hit["artworkUrl100"] for hit in found if hit.get("artworkUrl100")]
+        return [
+            (url.replace("100x100bb", "1000x1000bb"), url.replace("100x100bb", "200x200bb"))
+            for url in small
+        ]
+
+    with pool(max_workers=8) as workers:
+        both = list(workers.map(lambda find: _first_hits(words, find), (from_deezer, from_itunes)))
+        # The best results of the two places come first.
+        pairs = [pair for row in zip_longest(*both) for pair in row if pair]
+        covers = list(dict.fromkeys(pairs))
+        pictures = workers.map(lambda cover: _picture(cover[1]), covers)
+        return [(large, small) for (large, _), small in zip(covers, pictures, strict=True) if small]
+
+
+def _first_hits(words, find):
+    """The names that need a correction often have words such as (HD) or [AMV]."""
+    for query in dict.fromkeys((NOISE.sub("", words), re.sub(r"[(\[【].*?[)\]】]", "", words))):
+        if hits := find(query):
+            return hits
+    return []
+
+
+def _picture(url):
+    try:
+        with urllib.request.urlopen(url or "", timeout=10) as response:
+            return response.read()
+    except (OSError, ValueError):
+        return b""
 
 
 def with_clean_names(song):

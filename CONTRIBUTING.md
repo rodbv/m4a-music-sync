@@ -1,8 +1,5 @@
 # Contributing
 
-If you work with an AI agent, it follows [AGENTS.md](AGENTS.md). Gemini CLI and Claude Code read that
-file when they start in this folder.
-
 ## Set up
 
 Install [uv](https://docs.astral.sh/uv/), FFmpeg, and Deno or Node.js. Then:
@@ -21,6 +18,7 @@ The tests do not use the network, a sound card or a player.
 |---|---|
 | `youtube.py`, `song.py` | find the video, download it, and find the right names |
 | `naming.py` | how songs and files are called, and how two names are compared |
+| `playlists.py`, `editing.py` | the `.m3u` files of the player, and the correction or deletion of its songs. Every change first keeps a copy on the PC |
 | `library.py`, `storage.py`, `settings.py` | the songs on a disk, and the data files |
 | `sync.py`, `player.py`, `session.py` | skip owned songs, copy the new ones to the player |
 | `drives.py` | USB drives, with all the code for Windows and Linux |
@@ -56,10 +54,12 @@ The songs in the pictures are invented. Do not commit pictures with real album c
 ## Make a release
 
 1. Change the version with `uv version 0.2.0`, or the number that comes next, and merge it.
+   Look at the releases first: on the third day of each month, GitHub can publish the last release
+   again with the newest yt-dlp, and that version takes the next number.
 2. Create the tag on `main`: `git tag v0.2.0`, then `git push origin v0.2.0`.
 
-GitHub then builds the Windows installer, installs it, checks the installed program and publishes it
-as a pre-release. The files are in `packaging/`. A pull request that changes them also builds the
+GitHub then builds the Windows installer, installs it, checks the installed program and publishes it.
+The files are in `packaging/`. A pull request that changes them also builds the
 installer, as a file of the workflow run.
 
 To try the package on your own system:

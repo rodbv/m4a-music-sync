@@ -6,7 +6,9 @@ import threading
 from PySide6.QtCore import QThread, Signal
 
 from m4a_music_sync.drives import EjectFailed, eject
+from m4a_music_sync.editing import SongExists
 from m4a_music_sync.library import list_songs
+from m4a_music_sync.playlists import read_playlists
 from m4a_music_sync.youtube import DownloadFailed
 
 
@@ -69,7 +71,7 @@ class EjectWorker(Worker):
 class ListWorker(Worker):
     """List the songs of the player. The folders of a USB drive are slow to read."""
 
-    listed = Signal(object, object)
+    listed = Signal(object, object, object, object)
 
     def __init__(self, session, player):
         super().__init__(session)
@@ -77,8 +79,45 @@ class ListWorker(Worker):
 
     def work(self):
         songs = list_songs(self.player, self.cancel.is_set)
-        if songs is not None:
-            self.listed.emit(self.player, songs)
+        deleted = list_songs(self.session.deleted_songs, self.cancel.is_set)
+        if songs is not None and deleted is not None:
+            self.listed.emit(self.player, songs, read_playlists(self.player), deleted)
+
+
+class PlaylistWorker(Worker):
+    """Write the changes of the playlists, one after the other. Each one is a function and its
+    values.
+    """
+
+    def __init__(self, session, changes):
+        super().__init__(session)
+        self.changes = changes
+
+    def work(self):
+        while self.changes:
+            change, *values = self.changes.popleft()
+            change(*values, backups=self.session.playlist_backups)
+
+
+class ChangeWorker(Worker):
+    """Change a song of the player. It must not stop in the middle."""
+
+    changed = Signal()
+
+    def __init__(self, session, change):
+        super().__init__(session)
+        self.change = change
+
+    def work(self):
+        try:
+            self.change()
+        except SongExists:
+            self.error.emit("Você já tem uma música com esse nome no player")
+        else:
+            self.changed.emit()
+
+    def stop(self):
+        return False
 
 
 class SyncWorker(Worker):

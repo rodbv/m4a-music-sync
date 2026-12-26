@@ -38,7 +38,7 @@ def copy_songs(to_copy, music_folders, player_folder, report=lambda name, done, 
     total = sum(source.stat().st_size for source in sources.values())
     done = 0
     for name, source in sources.items():
-        for size in _copy_file(source, Path(player_folder) / name):
+        for size in copy_file(source, Path(player_folder) / name):
             done += size
             report(name, done, total)
         to_copy.remove(name)
@@ -61,7 +61,7 @@ def _missing_songs(to_copy, music_folders, on_player):
     return sources
 
 
-def _copy_file(source, destination):
+def copy_file(source, destination):
     """Copy in blocks and yield the size of each one."""
     destination.parent.mkdir(parents=True, exist_ok=True)
     partial = destination.with_suffix(".part")

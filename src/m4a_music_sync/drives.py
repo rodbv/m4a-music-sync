@@ -1,14 +1,16 @@
 """USB drives: find them, name them and eject them. All code that depends on the system is here."""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QStorageInfo
+from PySide6.QtCore import QProcess, QStorageInfo
 
+LABELS = "/dev/disk/by-label"  # Links from the label of each Linux drive to its device.
 USB_FOLDERS = ("/run/media/", "/media/", "/Volumes/")
 WINDOWS_REMOVABLE = 2
 GENERIC_READ_WRITE = 0xC0000000
@@ -80,6 +82,25 @@ def free_space(folder):
         return ""
     size = f"{drive.free / 1e9:.1f}".replace(".", ",")
     return f"{size} GB livres ({drive.free / drive.total:.0%})"
+
+
+class Mounter:
+    """Mount the player when the user connects it. Not every Linux desktop does this alone."""
+
+    def __init__(self, labels=LABELS, start=QProcess.startDetached):
+        self.labels, self.start = Path(labels), start
+        self.known = None  # The drive that is mounted, or that the user ejected.
+
+    def look(self, folder, connected):
+        """Mount each drive once per connection, so an ejected one stays ejected."""
+        place = re.match(r"/run/media/[^/]+/([^/]+)", str(folder))
+        # The system writes the special characters of a label as \x20.
+        label = place and re.sub(r"[^\w#+\-.:=@]", lambda ch: f"\\x{ord(ch[0]):02x}", place[1])
+        link = self.labels / label if label else None
+        drive = str(link.resolve()) if link and link.exists() else None
+        if drive and drive != self.known and not connected:
+            self.start("udisksctl", ["mount", "-b", drive, "--no-user-interaction"])
+        self.known = drive
 
 
 def eject(folder, system=sys.platform):

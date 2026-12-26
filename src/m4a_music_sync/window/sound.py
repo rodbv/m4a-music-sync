@@ -1,4 +1,6 @@
-"""Play the song that the drawing of the player shows."""
+"""Play the song that the drawing of the player shows, and then the next ones of the player."""
+
+import random
 
 from PySide6.QtCore import QObject, QThread, QUrl, Signal
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
@@ -31,6 +33,9 @@ class Sound(QObject):
         self.session, self.view = session, view
         self.addresses = {}  # By video id, to play the same song again without the wait.
         self.finders = {}
+        self.listed = []  # The songs of the player that the user listens to, as in the list.
+        self.queue = []  # The same songs, in the order that they play.
+        self.failures = 0  # Songs in a row that did not play.
         self.output = QAudioOutput(self)
         self.media = QMediaPlayer(self)
         self.media.setAudioOutput(self.output)
@@ -53,6 +58,8 @@ class Sound(QObject):
         if not track:
             return
         if self.view.sound == SoundState.STOPPED or track is not self.view.sound_track:
+            if track.file:
+                self.fill_queue(track)
             self.start(track)
         elif self.view.sound == SoundState.LOADING:
             self.stop()
@@ -68,6 +75,42 @@ class Sound(QObject):
         self.view.selected = track
         self.play_or_pause()
 
+    def use_next_order(self):
+        """Change between the order of the list and a random one. The song at work continues."""
+        self.view.shuffle = not self.view.shuffle
+        if self.view.shuffle:
+            self.shuffle_queue(self.view.sound_track)
+        else:
+            self.queue = list(self.listed)
+
+    def fill_queue(self, first):
+        """Continue with the songs of the list, for example only the ones of the filter."""
+        self.listed = list(self.view.shown)
+        self.queue = list(self.listed)
+        if self.view.shuffle:
+            self.shuffle_queue(first)
+
+    def shuffle_queue(self, first):
+        random.shuffle(self.queue)
+        self.queue.sort(key=lambda track: track is not first)
+
+    def next_in_queue(self, step=1):
+        """The song after the one that plays, or None at the end or outside the queue."""
+        place = next((n for n, t in enumerate(self.queue) if t is self.view.sound_track), None)
+        if place is None or not 0 <= place + step < len(self.queue):
+            return None
+        return self.queue[place + step]
+
+    def play_next(self):
+        """Continue with the queue. Return False at its end."""
+        following = self.next_in_queue()
+        if not following:
+            return False
+        if self.view.selected:
+            self.view.selected = following
+        self.start(following)
+        return True
+
     def release_player(self):
         """Close the file of the player. The system refuses to eject a drive in use."""
         if self.view.sound_track and self.view.sound_track.file:
@@ -75,6 +118,11 @@ class Sound(QObject):
 
     def move(self, step):
         """Show the next or previous song. It also plays when a song was playing."""
+        if self.view.sound != SoundState.STOPPED and self.view.sound_track.file:
+            if following := self.next_in_queue(step):
+                self.view.selected = following
+                self.start(following)
+            return
         tracks = self.view.shown
         place = next((n for n, track in enumerate(tracks) if track is self.view.hero), None)
         if place is None:
@@ -91,7 +139,7 @@ class Sound(QObject):
         self.stop()
         if track.state == State.PLAYLIST:
             return
-        if track.file and self.view.ejecting:
+        if track.file and not self.view.can_read_player:
             return
         self.view.sound_track, self.view.sound_position = track, 0.0
         if track.file:
@@ -155,6 +203,8 @@ class Sound(QObject):
     def on_position(self, milliseconds):
         if self.view.sound != SoundState.STOPPED:
             self.view.sound_position = milliseconds / 1000
+            if milliseconds:
+                self.failures = 0
 
     def on_duration(self, milliseconds):
         """Songs that waited since an earlier run have no duration in the list."""
@@ -162,15 +212,20 @@ class Sound(QObject):
             self.view.sound_track.duration = milliseconds // 1000
 
     def on_status(self, status):
-        if status == QMediaPlayer.MediaStatus.EndOfMedia:
+        if status == QMediaPlayer.MediaStatus.EndOfMedia and not self.play_next():
             self.stop()
 
     def on_error(self, *_):
         if self.view.sound != SoundState.STOPPED:
             # The address of a sound expires after some hours.
             self.addresses.pop(self.view.sound_track.video_id, None)
+            self.failures += 1
+            # One broken file does not end the music, but a lost cable breaks all of them.
+            if self.view.sound_track.file and self.failures < 3 and self.play_next():
+                return
             self.fail()
 
     def fail(self):
+        self.failures = 0
         self.stop()
         self.problem.emit("Não consegui tocar essa música")

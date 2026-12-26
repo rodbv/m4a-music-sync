@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from m4a_music_sync.naming import names_in, names_on_player, plain
+from m4a_music_sync.playlists import song_id
 from m4a_music_sync.states import STAGES, Order, SearchIn, SoundState, Stage, State
 
 STATES = {
@@ -17,6 +18,7 @@ STATES = {
     State.COPYING: "copiando",
     State.ON_PLAYER: "no player",
     State.STORED: "tocar",
+    State.DELETED: "devolver",
 }
 ORDERS = {
     Order.RELEVANCE: "Relevantes",
@@ -29,6 +31,7 @@ SEARCHES = {
     SearchIn.PLAYLISTS: "Playlists",
     SearchIn.PLAYER: "No player",
 }
+DELETED = "/deleted"  # Shown as a playlist. No real playlist can have a / in its name.
 AT_WORK = {State.DOWNLOADING, State.PROCESSING, State.COPYING}
 UNFINISHED = {State.WAITING, State.DOWNLOADING, State.PROCESSING}
 
@@ -75,8 +78,13 @@ class ViewModel:
         self.ejecting = False
         self.free_space = ""
         self.player_songs = None  # Of the connected player, None until the list is ready.
+        self.playlists = {}  # Ids of the songs of each playlist of the player, by its name.
+        self.playlist = ""  # The one in the list, or DELETED. Empty for all the songs.
+        self.deleted_songs = []
         self.player_filter = ""
+        self.shuffle = False  # The order of the songs that play from the player.
         self.filtered_songs = []  # The songs of the player that have the words of the filter.
+        self.wanted = ""  # Path of the song that the list must show when it is ready.
         self._player_tracks = {}  # By file, also after the player leaves.
         self.songs_waiting = 0
         self.songs_copied = 0  # Since the start of the queue, or since the connection.
@@ -88,6 +96,7 @@ class ViewModel:
         self.search_in = SearchIn.SONGS
         self.is_playlist = False  # The results are the songs of a playlist.
         self.tracks = []
+        self.saving = False  # The app corrects a song of the player.
         self.start_run()
 
     def start_run(self):
@@ -162,6 +171,11 @@ class ViewModel:
         self.tracks = found + self.tracks
 
     @property
+    def can_read_player(self):
+        """False while the app needs the files of the player closed."""
+        return self.player_connected and not self.ejecting and not self.saving
+
+    @property
     def shows_player(self):
         return self.search_in == SearchIn.PLAYER
 
@@ -170,22 +184,41 @@ class ViewModel:
         """The songs of the list in the window."""
         return self.filtered_songs if self.shows_player else self.tracks
 
-    def show_player_songs(self, folder, files):
+    def tracks_of(self, folder, files, state):
         """A song that was in the list before keeps its track, with what the app read from it."""
-        songs = []
         for file in files:
-            path = file.relative_to(folder)
             if str(file) not in self._player_tracks:
+                path = file.relative_to(folder)
                 artist, title = names_on_player(path)
                 self._player_tracks[str(file)] = Track(
-                    title, artist, path=path.as_posix(), file=str(file), state=State.STORED
+                    title, artist, path=path.as_posix(), file=str(file), state=state
                 )
-            songs.append(self._player_tracks[str(file)])
-        self.player_songs = sorted(songs, key=lambda song: (plain(song.artist), plain(song.title)))
+        songs = [self._player_tracks[str(file)] for file in files]
+        return sorted(songs, key=lambda song: (plain(song.artist), plain(song.title)))
+
+    def show_deleted_songs(self, folder, files):
+        self.deleted_songs = self.tracks_of(folder, files, State.DELETED)
+
+    def show_player_songs(self, folder, files):
+        songs = self.player_songs = self.tracks_of(folder, files, State.STORED)
+        if self.playlist not in (*self.playlists, DELETED):
+            self.playlist = ""
         self.filter_player(self.player_filter)
+        if self.wanted:
+            path, self.wanted = song_id(self.wanted), ""
+            self.selected = next((song for song in songs if song_id(song.path) == path), None)
+
+    def forget_song(self, file):
+        """The song leaves the list, until the next one has its new path."""
+        track = self._player_tracks.pop(file, None)
+        if track is self.selected:
+            self.selected = None
+        for songs in (self.player_songs or [], self.filtered_songs, self.deleted_songs):
+            songs[:] = [song for song in songs if song is not track]
 
     def forget_player_songs(self):
         self.player_songs, self.filtered_songs = None, []
+        self.playlists, self.playlist = {}, ""
         if self.selected and self.selected.file:
             self.selected = None
 
@@ -195,9 +228,42 @@ class ViewModel:
         parts = [plain(word) for word in words.split()]
         self.filtered_songs = [
             song
-            for song in self.player_songs or ()
+            for song in self.songs_of(self.playlist)
             if all(part in plain(f"{song.artist} {song.title}") for part in parts)
         ]
+
+    def songs_of(self, playlist):
+        """The songs of a playlist in its order, or all the songs."""
+        songs = self.player_songs or []
+        if playlist == DELETED:
+            return self.deleted_songs
+        if not playlist:
+            return songs
+        by_id = {song_id(song.path): song for song in songs}
+        # A song can be twice in the file of a playlist. The list shows it once.
+        return [by_id[song] for song in dict.fromkeys(self.playlists[playlist]) if song in by_id]
+
+    def open_player_playlist(self, name):
+        self.playlist, self.selected = name, None
+        self.filter_player(self.player_filter)
+
+    def change_playlist(self, name, track):
+        """Add or remove the song. Return the name of the playlist, and if the song is inside."""
+        # FAT does not accept two files whose names differ only in the case.
+        name = next((old for old in self.playlists if old.casefold() == name.casefold()), name)
+        songs, song = self.playlists.setdefault(name, []), song_id(track.path)
+        inside = song not in songs
+        if inside:
+            songs.append(song)
+        else:
+            self.playlists[name] = [other for other in songs if other != song]
+        self.filter_player(self.player_filter)
+        return name, inside
+
+    def delete_playlist(self, name):
+        del self.playlists[name]
+        if self.playlist == name:
+            self.open_player_playlist("")
 
     @property
     def player_hint(self):
@@ -206,7 +272,11 @@ class ViewModel:
             return "Conecte o player para ver as músicas dele"
         if self.player_songs is None:
             return "Lendo as músicas do player..."
-        return "Nenhuma música com esse nome" if self.player_songs else "O player está vazio"
+        if not self.player_songs:
+            return "O player está vazio"
+        if self.playlist and not self.songs_of(self.playlist):
+            return "Nada aqui" if self.playlist == DELETED else "Essa playlist está vazia"
+        return "Nenhuma música com esse nome"
 
     def label(self, track):
         plays = track is self.sound_track and self.sound == SoundState.PLAYING
@@ -321,6 +391,8 @@ class ViewModel:
             waiting = self.queue_progress
         elif self.problem:
             waiting = self.problem
+        if self.saving:
+            return "NÃO DESCONECTE", "Salvando a música no player", "busy"
         if self.copying:
             return "NÃO DESCONECTE", waiting or "Copiando as músicas para o player", "busy"
         if not self.player_chosen:

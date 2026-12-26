@@ -208,6 +208,7 @@ class Armor(Skin):
             State.FOUND: (GOLD, INK),
             State.PLAYLIST: (GOLD, INK),
             State.STORED: (GOLD, INK),
+            State.DELETED: (GOLD, INK),
             State.REPEATED: ("#4a2a28", "#d9a9a0"),
             State.FAILED: ("#ff3a2a", INK),
             State.READY: (LIGHT, INK),

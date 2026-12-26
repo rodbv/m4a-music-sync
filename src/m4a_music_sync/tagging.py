@@ -31,7 +31,8 @@ def make_cover(url, folder):
     return cover
 
 
-def write_tagged(audio, cover, song, destination):
+def write_tagged(audio, cover, song, destination, keep_others=False):
+    """`keep_others` keeps the tags that `song` does not have, such as the genre."""
     tags = {
         "artist": song.artist,
         "album_artist": song.artist,
@@ -47,7 +48,18 @@ def write_tagged(audio, cover, song, destination):
     metadata = [arg for name, value in tags.items() for arg in ("-metadata", f"{name}={value}")]
     destination.parent.mkdir(parents=True, exist_ok=True)
     partial = destination.with_suffix(".part")
-    _ffmpeg(*inputs, *streams, "-c", "copy", "-map_metadata", -1, *metadata, "-f", "ipod", partial)
+    _ffmpeg(
+        *inputs,
+        *streams,
+        "-c",
+        "copy",
+        "-map_metadata",
+        0 if keep_others else -1,
+        *metadata,
+        "-f",
+        "ipod",
+        partial,
+    )
     partial.replace(destination)
 
 
@@ -71,3 +83,12 @@ def read_song(file):
         elif name.startswith("APIC"):  # MP3
             pictures.append(value.data)
     return (pictures[0] if pictures else b""), int(song.info.length)
+
+
+def read_names(file):
+    """Title, artist and album of an m4a. Empty for the ones that it does not have."""
+    try:
+        tags = mutagen.File(file).tags or {}
+    except (mutagen.MutagenError, AttributeError):
+        tags = {}
+    return tuple((tags.get(name) or [""])[0] for name in ("\xa9nam", "\xa9ART", "\xa9alb"))

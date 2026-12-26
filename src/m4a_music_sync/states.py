@@ -22,6 +22,7 @@ class State(StrEnum):
     COPYING = "copying"
     ON_PLAYER = "on_player"
     STORED = "stored"  # In the list of all the songs of the player.
+    DELETED = "deleted"  # Not on the player any more. The PC keeps it.
 
 
 class Order(StrEnum):
